@@ -1,4 +1,4 @@
-import { Horizon, rpc } from "@stellar/stellar-sdk";
+import { Horizon, SorobanRpc } from "@stellar/stellar-sdk";
 
 export const STELLAR_NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
 export const STELLAR_RPC_URL = process.env.NEXT_PUBLIC_STELLAR_RPC_URL || "https://soroban-testnet.stellar.org:443";
@@ -6,7 +6,7 @@ export const STELLAR_NETWORK_PASSPHRASE = process.env.NEXT_PUBLIC_STELLAR_NETWOR
 
 export const DAF_FACTORY_CONTRACT_ID = process.env.NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID || "";
 
-export const sorobanServer = new rpc.Server(STELLAR_RPC_URL);
+export const sorobanServer = new SorobanRpc.Server(STELLAR_RPC_URL);
 export const horizonServer = new Horizon.Server("https://horizon-testnet.stellar.org");
 
 /**
