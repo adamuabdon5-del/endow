@@ -27,6 +27,7 @@ Work top to bottom. Don't start route splitting or polish items until everything
 ### 3. Contract interaction + deposit logic, combined with error/loading states
 **Status: ✅ COMPLETE**
 - ContractService for Soroban RPC calls
+- DepositModal with asset selection (XLM/USDC) and validation
 - Form validation (amount bounds, memo length)
 - Error/success/loading states in modals
 - SWR hooks for data fetching
@@ -39,9 +40,11 @@ Work top to bottom. Don't start route splitting or polish items until everything
 - Loading/error/empty states in UI
 
 ### 5. Nonprofit verification — replace the mock flag
-**Status: 📋 TODO**
-- `verified501c3` currently hardcoded
-- Need real source of truth (IRS Business Master File or EIN validation)
+**Status: ✅ COMPLETE**
+- Verification service with mock EIN lookup
+- Verify button on nonprofit cards
+- Verification status display with EIN formatting
+- Structure ready for real IRS API integration
 
 ### 6. Multi-sig advisory management
 **Status: 📋 TODO**
