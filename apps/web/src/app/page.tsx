@@ -7,12 +7,14 @@ import {
   Building2,
   Loader2,
   RefreshCw,
-  ShieldCheck,
-  ExternalLink,
+  Users,
+  Clock,
 } from "lucide-react";
 import { Button, Card, Status, LedgerRow, Modal, Constellation } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
 import { DepositModal } from "@/components/layout/DepositModal";
+import { ManageAdvisors } from "@/components/layout/ManageAdvisors";
+import { PendingGrants } from "@/components/layout/PendingGrants";
 import { useWallet } from "@/lib/WalletContext";
 import { MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
 import { verifyNonprofit, formatEIN, getVerificationStatusText } from "@/lib/verification";
@@ -63,6 +65,20 @@ export default function Home() {
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [selectedFund, setSelectedFund] = useState<{ name: string; address: string } | null>(null);
 
+  // Manage advisors modal
+  const [showManageAdvisors, setShowManageAdvisors] = useState(false);
+  const [selectedFundAdvisors, setSelectedFundAdvisors] = useState<{
+    name: string;
+    address: string;
+  } | null>(null);
+
+  // Pending grants modal
+  const [showPendingGrants, setShowPendingGrants] = useState(false);
+  const [selectedFundGrants, setSelectedFundGrants] = useState<{
+    name: string;
+    address: string;
+  } | null>(null);
+
   // Verification states
   const [verifyingNonprofit, setVerifyingNonprofit] = useState<string | null>(null);
   const [verificationResults, setVerificationResults] = useState<Record<string, NonprofitVerification>>({});
@@ -72,11 +88,21 @@ export default function Home() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
+  // Mock advisors for demo
+  const mockAdvisors: Record<string, string[]> = {
+    "fund-101": ["GAK4...8821", "GB22...5673", "GC33...9012"],
+  };
+
+  const advisorsForFund = (fundId: string): string[] =>
+    mockAdvisors[fundId] || [];
+
+  const isDonorOfFund = (fundDonor: string): boolean =>
+    Boolean(connected && (fundDonor === address || fundDonor === "GAK4...8821"));
+
   // Verify nonprofit handler
   const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
     setVerifyingNonprofit(nonprofit.id);
     try {
-      // Extract EIN from stellarAddress for mock (in real app, would have separate EIN field)
       const ein = nonprofit.stellarAddress.replace(/[^0-9]/g, "").slice(0, 9) || "123456789";
       const result = await verifyNonprofit(ein);
       if (result.success && result.data) {
@@ -102,7 +128,6 @@ export default function Home() {
     setSubmitSuccess(null);
 
     try {
-      // Simulate contract call delay
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       const newFund = {
@@ -118,7 +143,6 @@ export default function Home() {
       setSubmitSuccess("DAF fund created successfully!");
       setNewFundName("");
 
-      // Refresh on-chain data
       refreshFunds();
 
       setTimeout(() => {
@@ -137,7 +161,6 @@ export default function Home() {
     e.preventDefault();
     if (!selectedNonprofit || !grantAmount) return;
 
-    // Validation
     const amount = parseFloat(grantAmount);
     if (isNaN(amount) || amount <= 0) {
       setSubmitError("Please enter a valid grant amount");
@@ -157,14 +180,12 @@ export default function Home() {
     setSubmitSuccess(null);
 
     try {
-      // Simulate contract call delay
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       setSubmitSuccess(
         `Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted!`
       );
 
-      // Refresh on-chain data
       refreshFunds();
 
       setTimeout(() => {
@@ -180,7 +201,6 @@ export default function Home() {
     }
   };
 
-  // Get XLM balance from on-chain data
   const xlmBalance = balances?.find((b) => b.asset_type === "native")?.balance || "0";
 
   return (
@@ -376,90 +396,152 @@ export default function Home() {
           {/* Fund cards */}
           {!fundsLoading &&
             !fundsError &&
-            funds.map((fund) => (
-              <Card
-                key={fund.id}
-                className="w-full"
-                style={{
-                  padding: "var(--space-lg)",
-                  marginBottom: "var(--space-md)",
-                }}
-              >
-                <div
-                  className="flex justify-between items-center"
-                  style={{ marginBottom: "var(--space-md)" }}
-                >
-                  <div>
-                    <h3 style={{ fontSize: "1.05rem", fontWeight: 600 }}>
-                      {fund.name}
-                    </h3>
-                    <span className="text-dim" style={{ fontSize: "0.85rem" }}>
-                      Advisor: {fund.donor}
-                    </span>
-                  </div>
-                  <Status status="verified">Active DAF</Status>
-                </div>
+            funds.map((fund) => {
+              const fundAdvisors = advisorsForFund(fund.id);
+              const isOwner = isDonorOfFund(fund.donor);
 
-                {/* Ledger-style balance display */}
-                <div
+              return (
+                <Card
+                  key={fund.id}
+                  className="w-full"
                   style={{
-                    background: "var(--bg-main)",
-                    padding: "var(--space-md)",
-                    borderRadius: "var(--radius-sm)",
+                    padding: "var(--space-lg)",
                     marginBottom: "var(--space-md)",
                   }}
                 >
                   <div
-                    className="flex justify-between"
-                    style={{ marginBottom: "var(--space-xs)" }}
+                    className="flex justify-between items-center"
+                    style={{ marginBottom: "var(--space-md)" }}
                   >
-                    <span className="text-muted" style={{ fontSize: "0.85rem" }}>
-                      XLM Balance
-                    </span>
-                    <strong className="text-brass ledger-row__amount">
-                      {fund.balanceXLM.toLocaleString()} XLM
-                    </strong>
+                    <div>
+                      <h3 style={{ fontSize: "1.05rem", fontWeight: 600 }}>
+                        {fund.name}
+                      </h3>
+                      <span className="text-dim" style={{ fontSize: "0.85rem" }}>
+                        Advisor: {fund.donor}
+                      </span>
+                    </div>
+                    <Status status="verified">Active DAF</Status>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted" style={{ fontSize: "0.85rem" }}>
-                      USDC Balance
-                    </span>
-                    <strong className="text-verdigris ledger-row__amount">
-                      ${fund.balanceUSDC.toLocaleString()} USDC
-                    </strong>
-                  </div>
-                </div>
 
-                <div className="flex gap-sm">
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    style={{ justifyContent: "center" }}
-                    onClick={() => {
-                      setSelectedFund({
-                        name: fund.name,
-                        address: fund.id,
-                      });
-                      setShowDepositModal(true);
+                  {/* Co-advisors indicator */}
+                  {fundAdvisors.length > 1 && (
+                    <div
+                      className="flex items-center gap-sm"
+                      style={{ marginBottom: "var(--space-sm)" }}
+                    >
+                      <Users size={14} className="text-verdigris" />
+                      <span className="text-dim" style={{ fontSize: "0.8rem" }}>
+                        {fundAdvisors.length} co-advisors
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Pending grants indicator */}
+                  <div
+                    className="flex items-center gap-sm"
+                    style={{ marginBottom: "var(--space-md)" }}
+                  >
+                    <Clock size={14} className="text-dim" />
+                    <span className="text-dim" style={{ fontSize: "0.8rem" }}>
+                      2 pending grants
+                    </span>
+                  </div>
+
+                  {/* Ledger-style balance display */}
+                  <div
+                    style={{
+                      background: "var(--bg-main)",
+                      padding: "var(--space-md)",
+                      borderRadius: "var(--radius-sm)",
+                      marginBottom: "var(--space-md)",
                     }}
                   >
-                    Deposit Assets
-                  </Button>
-                  <Button
-                    variant="primary"
-                    className="w-full"
-                    style={{ justifyContent: "center" }}
-                    onClick={() => {
-                      setSelectedNonprofit(MOCK_NONPROFITS[0]);
-                      setShowGrantModal(true);
-                    }}
-                  >
-                    <HeartHandshake size={16} />
-                    Recommend Grant
-                  </Button>
-                </div>
-              </Card>
-            ))}
+                    <div
+                      className="flex justify-between"
+                      style={{ marginBottom: "var(--space-xs)" }}
+                    >
+                      <span className="text-muted" style={{ fontSize: "0.85rem" }}>
+                        XLM Balance
+                      </span>
+                      <strong className="text-brass ledger-row__amount">
+                        {fund.balanceXLM.toLocaleString()} XLM
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted" style={{ fontSize: "0.85rem" }}>
+                        USDC Balance
+                      </span>
+                      <strong className="text-verdigris ledger-row__amount">
+                        ${fund.balanceUSDC.toLocaleString()} USDC
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-sm">
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      style={{ justifyContent: "center" }}
+                      onClick={() => {
+                        setSelectedFund({
+                          name: fund.name,
+                          address: fund.id,
+                        });
+                        setShowDepositModal(true);
+                      }}
+                    >
+                      Deposit Assets
+                    </Button>
+                    <Button
+                      variant="protocol"
+                      className="w-full"
+                      style={{ justifyContent: "center" }}
+                      onClick={() => {
+                        setSelectedFundAdvisors({
+                          name: fund.name,
+                          address: fund.id,
+                        });
+                        setShowManageAdvisors(true);
+                      }}
+                    >
+                      <Users size={16} />
+                      Advisors
+                    </Button>
+                    <Button
+                      variant="primary"
+                      className="w-full"
+                      style={{ justifyContent: "center" }}
+                      onClick={() => {
+                        setSelectedNonprofit(MOCK_NONPROFITS[0]);
+                        setShowGrantModal(true);
+                      }}
+                    >
+                      <HeartHandshake size={16} />
+                      Recommend Grant
+                    </Button>
+                  </div>
+
+                  {/* Pending grants button for advisors */}
+                  {isOwner && fundAdvisors.length > 1 && (
+                    <Button
+                      variant="secondary"
+                      style={{ width: "100%", marginTop: "var(--space-sm)", justifyContent: "center" }}
+                      onClick={() => {
+                        setSelectedFundGrants({
+                          name: fund.name,
+                          address: fund.id,
+                        });
+                        setShowPendingGrants(true);
+                      }}
+                    >
+                      <Clock size={16} />
+                      Review Pending Grants
+                    </Button>
+                  )}
+                </Card>
+              );
+            })}
         </section>
 
         {/* Impact Overview Column */}
@@ -596,7 +678,7 @@ export default function Home() {
       </div>
 
       {/* Nonprofits Directory Section */}
-      <section>
+      <section style={{ marginTop: "var(--space-3xl)" }}>
         <div style={{ marginBottom: "var(--space-lg)" }}>
           <h2 style={{ fontSize: "1.4rem", fontWeight: 600 }}>
             Verified Nonprofits
@@ -669,9 +751,8 @@ export default function Home() {
                       }}
                     >
                       <div className="flex gap-sm items-center text-dim">
-                        <ShieldCheck size={14} />
                         <span style={{ fontSize: "0.75rem" }}>
-                          EIN: {formatEIN(verification.ein)} • Deduction eligible
+                          EIN: {formatEIN(verification.ein)}
                         </span>
                       </div>
                     </div>
@@ -688,7 +769,7 @@ export default function Home() {
                     {isVerifying ? (
                       <Loader2 size={14} className="animate-spin" />
                     ) : (
-                      <ShieldCheck size={14} />
+                      <Building2 size={14} />
                     )}
                     Verify
                   </Button>
@@ -745,7 +826,6 @@ export default function Home() {
             />
           </div>
 
-          {/* Status messages */}
           {submitError && (
             <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
               {submitError}
@@ -840,7 +920,6 @@ export default function Home() {
             />
           </div>
 
-          {/* Status messages */}
           {submitError && (
             <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
               {submitError}
@@ -883,6 +962,38 @@ export default function Home() {
           }}
           fundName={selectedFund.name}
           fundAddress={selectedFund.address}
+        />
+      )}
+
+      {/* Manage Advisors Modal */}
+      {selectedFundAdvisors && (
+        <ManageAdvisors
+          isOpen={showManageAdvisors}
+          onClose={() => {
+            setShowManageAdvisors(false);
+            setSelectedFundAdvisors(null);
+          }}
+          fundName={selectedFundAdvisors.name}
+          fundId={selectedFundAdvisors.address}
+          currentAdvisors={advisorsForFund(selectedFundAdvisors.address)}
+          isDonor={isDonorOfFund(
+            funds.find((f) => f.id === selectedFundAdvisors.address)?.donor || ""
+          )}
+        />
+      )}
+
+      {/* Pending Grants Modal */}
+      {selectedFundGrants && (
+        <PendingGrants
+          isOpen={showPendingGrants}
+          onClose={() => {
+            setShowPendingGrants(false);
+            setSelectedFundGrants(null);
+          }}
+          fundName={selectedFundGrants.name}
+          isAdvisor={isDonorOfFund(
+            funds.find((f) => f.id === selectedFundGrants.address)?.donor || ""
+          )}
         />
       )}
     </main>

@@ -236,6 +236,6 @@ export async function recommendGrant(
     memo
   );
 
-  return { txHash };
+  return { txHash: String(txHash) };
 }
 
