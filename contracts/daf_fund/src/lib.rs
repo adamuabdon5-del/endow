@@ -1,6 +1,6 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contractimpl, contracttype, symbol_short, token, Address, Env, String, Symbol, Vec, Map,
+    contract, contractimpl, contracttype, symbol_short, token, Address, Env, String, Symbol, Vec,
 };
 
 #[contracttype]
@@ -25,6 +25,17 @@ pub struct PendingGrant {
     pub memo: String,
     pub token_address: Address,
     pub approvals: u32,
+    pub created_at: u64,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct DepositRecord {
+    pub id: u64,
+    pub from: Address,
+    pub token_address: Address,
+    pub amount: i128,
+    pub timestamp: u64,
 }
 
 const DONOR: Symbol = symbol_short!("DONOR");
@@ -33,6 +44,8 @@ const GRANTS: Symbol = symbol_short!("GRANTS");
 const ADVISORS: Symbol = symbol_short!("ADVISORS");
 const REQUIRED_APPROVALS: Symbol = symbol_short!("REQAPPR");
 const NEXT_GRANT_ID: Symbol = symbol_short!("NEXTGID");
+const NEXT_DEPOSIT_ID: Symbol = symbol_short!("NEXTDEPID");
+const DEPOSITS: Symbol = symbol_short!("DEPOSITS");
 
 #[contract]
 pub struct DafFund;
@@ -49,6 +62,7 @@ impl DafFund {
         env.storage().instance().set(&NAME, &fund_name);
         env.storage().instance().set(&REQUIRED_APPROVALS, &1u32);
         env.storage().instance().set(&NEXT_GRANT_ID, &0u64);
+        env.storage().instance().set(&NEXT_DEPOSIT_ID, &0u64);
 
         // Donor is automatically an advisor
         let mut advisors: Vec<Address> = Vec::new(&env);
@@ -127,10 +141,7 @@ impl DafFund {
         env.storage()
             .instance()
             .get(&ADVISORS)
-            .unwrap_or_else(|| {
-                let mut v: Vec<Address> = Vec::new(&env);
-                v
-            })
+            .unwrap_or_else(|| Vec::new(env))
     }
 
     /// Get the required approvals threshold
@@ -152,6 +163,38 @@ impl DafFund {
             }
         }
         false
+    }
+
+    /// Deposit assets into the DAF fund
+    /// Transfers tokens from the depositor to the fund contract
+    pub fn deposit(env: Env, from: Address, token_address: Address, amount: i128) {
+        from.require_auth();
+
+        let client = token::Client::new(&env, &token_address);
+        let contract_address = env.current_contract_address();
+
+        // Transfer tokens from depositor to DAF contract
+        client.transfer(&from, &contract_address, &amount);
+
+        // Record the deposit
+        let deposit_id: u64 = env.storage().instance().get(&NEXT_DEPOSIT_ID).unwrap_or(0u64);
+        env.storage().instance().set(&NEXT_DEPOSIT_ID, &(deposit_id + 1u64));
+
+        let mut deposits: Vec<DepositRecord> = env
+            .storage()
+            .instance()
+            .get(&DEPOSITS)
+            .unwrap_or(Vec::new(&env));
+
+        deposits.push_back(DepositRecord {
+            id: deposit_id,
+            from: from.clone(),
+            token_address: token_address.clone(),
+            amount,
+            timestamp: env.ledger().timestamp(),
+        });
+
+        env.storage().instance().set(&DEPOSITS, &deposits);
     }
 
     /// Recommend a grant disbursement from the DAF to a verified charity / recipient
@@ -178,7 +221,8 @@ impl DafFund {
             amount,
             memo: memo.clone(),
             token_address: token_address.clone(),
-            approvals: 1, // Recommender is first approver
+            approvals: 1,
+            created_at: env.ledger().timestamp(),
         });
 
         env.storage().instance().set(&GRANTS, &pending);
@@ -236,8 +280,9 @@ impl DafFund {
             .unwrap_or(Vec::new(&env));
 
         let mut result: Vec<PendingGrant> = Vec::new(&env);
+        let required: u32 = env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32);
         for grant in pending.iter() {
-            if !grant.executed {
+            if grant.approvals < required {
                 result.push_back(grant);
             }
         }
@@ -252,6 +297,8 @@ impl DafFund {
             .get(&GRANTS)
             .unwrap_or(Vec::new(&env));
 
+        let required: u32 = env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32);
+
         let mut grants: Vec<GrantRecommendation> = Vec::new(&env);
         for grant in pending.iter() {
             grants.push_back(GrantRecommendation {
@@ -260,12 +307,17 @@ impl DafFund {
                 amount: grant.amount,
                 memo: grant.memo.clone(),
                 token_address: grant.token_address.clone(),
-                executed: grant.approvals >= env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32),
+                executed: grant.approvals >= required,
                 approvals: grant.approvals,
                 created_at: grant.created_at,
             });
         }
         grants
+    }
+
+    /// Get deposit history
+    pub fn get_deposits(env: Env) -> Vec<DepositRecord> {
+        env.storage().instance().get(&DEPOSITS).unwrap_or(Vec::new(&env))
     }
 
     /// Get DAF donor advisor

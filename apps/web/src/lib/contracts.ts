@@ -85,16 +85,16 @@ export class ContractService {
   }
 
   /**
-   * Get required approvals threshold for a fund
+   * Get required approvals threshold
    */
   async getRequiredApprovals(fundAddress: string): Promise<number> {
     const contract = new Contract(fundAddress);
     const result = await this.simulateCall(contract, "get_required_approvals");
-    return scValToNative(result);
+    return Number(scValToNative(result));
   }
 
   /**
-   * Add a co-advisor to the fund (multi-sig)
+   * Add a co-advisor to the fund
    */
   async addAdvisor(fundAddress: string, advisorAddress: string): Promise<void> {
     const contract = new Contract(fundAddress);
@@ -106,7 +106,7 @@ export class ContractService {
   }
 
   /**
-   * Remove a co-advisor from the fund (multi-sig)
+   * Remove a co-advisor from the fund
    */
   async removeAdvisor(fundAddress: string, advisorAddress: string): Promise<void> {
     const contract = new Contract(fundAddress);
@@ -130,6 +130,46 @@ export class ContractService {
   }
 
   /**
+   * Deposit assets into a DAF fund
+   */
+  async deposit(fundAddress: string, tokenAddress: string, amount: string): Promise<void> {
+    const contract = new Contract(fundAddress);
+    await this.simulateCall(
+      contract,
+      "deposit",
+      nativeToScVal(Address.fromString(tokenAddress)),
+      nativeToScVal(amount, { type: "i128" })
+    );
+  }
+
+  /**
+   * Get deposit history for a fund
+   */
+  async getDeposits(fundAddress: string): Promise<any[]> {
+    const contract = new Contract(fundAddress);
+    const result = await this.simulateCall(contract, "get_deposits");
+    return scValToNative(result);
+  }
+
+  /**
+   * Get grant history for a DAF fund
+   */
+  async getGrants(fundAddress: string): Promise<any[]> {
+    const contract = new Contract(fundAddress);
+    const result = await this.simulateCall(contract, "get_grants");
+    return scValToNative(result);
+  }
+
+  /**
+   * Get pending grants for a fund
+   */
+  async getPendingGrants(fundAddress: string): Promise<any[]> {
+    const contract = new Contract(fundAddress);
+    const result = await this.simulateCall(contract, "get_pending_grants");
+    return scValToNative(result);
+  }
+
+  /**
    * Recommend a grant disbursement (creates pending grant)
    */
   async recommendGrant(
@@ -148,7 +188,7 @@ export class ContractService {
       nativeToScVal(amount, { type: "i128" }),
       nativeToScVal(memo, { type: "string" })
     );
-    return scValToNative(result);
+    return Number(scValToNative(result));
   }
 
   /**
@@ -164,24 +204,6 @@ export class ContractService {
   }
 
   /**
-   * Get pending grants for a fund
-   */
-  async getPendingGrants(fundAddress: string): Promise<any[]> {
-    const contract = new Contract(fundAddress);
-    const result = await this.simulateCall(contract, "get_pending_grants");
-    return scValToNative(result);
-  }
-
-  /**
-   * Get all grants history for a fund
-   */
-  async getGrants(fundAddress: string): Promise<any[]> {
-    const contract = new Contract(fundAddress);
-    const result = await this.simulateCall(contract, "get_grants");
-    return scValToNative(result);
-  }
-
-  /**
    * Simulate a contract call
    */
   private async simulateCall(
@@ -189,13 +211,14 @@ export class ContractService {
     method: string,
     ...args: any[]
   ): Promise<xdr.ScVal> {
+    // Build the operation
     const operation = contract.call(method, ...args);
 
     // Create a dummy account for simulation
     const dummyAccount = {
       accountId: () =>
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-      sequenceNumber: () => "0",
+      sequenceNumber: () => 0,
       incrementSequenceNumber: () => {},
     } as any;
 
