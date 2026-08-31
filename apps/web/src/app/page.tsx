@@ -6,17 +6,32 @@ import {
   HeartHandshake,
   Building2,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { Button, Card, Status, LedgerRow, Modal, Constellation } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
 import { useWallet } from "@/lib/WalletContext";
-import { DAFund, MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
+import { MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
+import { useUserFunds, useAccountBalances } from "@/lib/hooks";
 
 export default function Home() {
   const { connected, address } = useWallet();
 
-  // Active DAF State
-  const [funds, setFunds] = useState<DAFund[]>([
+  // Data fetching with SWR
+  const {
+    data: userFunds,
+    error: fundsError,
+    isLoading: fundsLoading,
+    mutate: refreshFunds,
+  } = useUserFunds();
+
+  const {
+    data: balances,
+    isLoading: balancesLoading,
+  } = useAccountBalances(connected ? address : null);
+
+  // Local state for funds (fallback to mock data)
+  const [localFunds, setLocalFunds] = useState([
     {
       id: "fund-101",
       name: "Stellar Climate & Education DAF",
@@ -26,6 +41,9 @@ export default function Home() {
       createdAt: "2026-07-15",
     },
   ]);
+
+  // Use on-chain funds if available, otherwise local
+  const funds = userFunds?.length ? userFunds : localFunds;
 
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -54,7 +72,7 @@ export default function Home() {
       // Simulate contract call delay
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
-      const newFund: DAFund = {
+      const newFund = {
         id: `fund-${Date.now()}`,
         name: newFundName.trim(),
         donor: address || "GAK4...8821",
@@ -63,9 +81,13 @@ export default function Home() {
         createdAt: new Date().toISOString().split("T")[0],
       };
 
-      setFunds([newFund, ...funds]);
+      setLocalFunds([newFund, ...localFunds]);
       setSubmitSuccess("DAF fund created successfully!");
       setNewFundName("");
+
+      // Refresh on-chain data
+      refreshFunds();
+
       setTimeout(() => {
         setShowCreateModal(false);
         setSubmitSuccess(null);
@@ -105,7 +127,13 @@ export default function Home() {
       // Simulate contract call delay
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
-      setSubmitSuccess(`Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted!`);
+      setSubmitSuccess(
+        `Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted!`
+      );
+
+      // Refresh on-chain data
+      refreshFunds();
+
       setTimeout(() => {
         setShowGrantModal(false);
         setGrantAmount("");
@@ -118,6 +146,9 @@ export default function Home() {
       setSubmitting(false);
     }
   };
+
+  // Get XLM balance from on-chain data
+  const xlmBalance = balances?.find((b) => b.asset_type === "native")?.balance || "0";
 
   return (
     <main
@@ -205,7 +236,10 @@ export default function Home() {
         </div>
 
         {!connected && (
-          <p className="text-dim" style={{ marginTop: "var(--space-md)", fontSize: "0.85rem" }}>
+          <p
+            className="text-dim"
+            style={{ marginTop: "var(--space-md)", fontSize: "0.85rem" }}
+          >
             Connect your wallet to create a DAF fund or recommend grants.
           </p>
         )}
@@ -229,18 +263,52 @@ export default function Home() {
             <h2 style={{ fontSize: "1.15rem", fontWeight: 600 }}>
               Your Donor-Advised Funds
             </h2>
-            <Button
-              variant="secondary"
-              onClick={() => setShowCreateModal(true)}
-              disabled={!connected}
-              style={{ padding: "8px 16px", fontSize: "0.85rem" }}
-            >
-              <PlusCircle size={14} />
-              New Fund
-            </Button>
+            <div className="flex gap-sm">
+              <Button
+                variant="secondary"
+                onClick={() => refreshFunds()}
+                disabled={fundsLoading}
+                style={{ padding: "8px 12px", fontSize: "0.85rem" }}
+              >
+                <RefreshCw size={14} className={fundsLoading ? "animate-spin" : ""} />
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => setShowCreateModal(true)}
+                disabled={!connected}
+                style={{ padding: "8px 16px", fontSize: "0.85rem" }}
+              >
+                <PlusCircle size={14} />
+                New Fund
+              </Button>
+            </div>
           </div>
 
-          {funds.length === 0 ? (
+          {/* Loading state */}
+          {fundsLoading && (
+            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
+              <Loader2 size={24} className="animate-spin text-verdigris" style={{ margin: "0 auto" }} />
+              <p className="text-muted" style={{ marginTop: "var(--space-md)" }}>
+                Loading your funds...
+              </p>
+            </Card>
+          )}
+
+          {/* Error state */}
+          {fundsError && !fundsLoading && (
+            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
+              <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+                Failed to load funds
+              </Status>
+              <Button variant="secondary" onClick={() => refreshFunds()}>
+                <RefreshCw size={16} />
+                Retry
+              </Button>
+            </Card>
+          )}
+
+          {/* Empty state */}
+          {!fundsLoading && !fundsError && funds.length === 0 && (
             <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
               <p className="text-muted">No active DAF funds found.</p>
               {connected && (
@@ -254,7 +322,11 @@ export default function Home() {
                 </Button>
               )}
             </Card>
-          ) : (
+          )}
+
+          {/* Fund cards */}
+          {!fundsLoading &&
+            !fundsError &&
             funds.map((fund) => (
               <Card
                 key={fund.id}
@@ -307,7 +379,11 @@ export default function Home() {
                 </div>
 
                 <div className="flex gap-sm">
-                  <Button variant="secondary" className="w-full" style={{ justifyContent: "center" }}>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    style={{ justifyContent: "center" }}
+                  >
                     Deposit Assets
                   </Button>
                   <Button
@@ -315,7 +391,6 @@ export default function Home() {
                     className="w-full"
                     style={{ justifyContent: "center" }}
                     onClick={() => {
-                      // For demo, select first nonprofit
                       setSelectedNonprofit(MOCK_NONPROFITS[0]);
                       setShowGrantModal(true);
                     }}
@@ -325,8 +400,7 @@ export default function Home() {
                   </Button>
                 </div>
               </Card>
-            ))
-          )}
+            ))}
         </section>
 
         {/* Impact Overview Column */}
@@ -389,6 +463,38 @@ export default function Home() {
                 </span>
               </div>
             </div>
+
+            {/* Wallet balance display */}
+            {connected && (
+              <div
+                style={{
+                  borderTop: "1px solid var(--border-hairline)",
+                  paddingTop: "var(--space-md)",
+                  marginBottom: "var(--space-md)",
+                }}
+              >
+                <span
+                  className="text-muted"
+                  style={{ fontSize: "0.85rem", display: "block" }}
+                >
+                  Wallet Balance
+                </span>
+                <span
+                  className="text-brass"
+                  style={{
+                    fontSize: "1.25rem",
+                    fontWeight: 500,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  {balancesLoading ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    `${Number(xlmBalance).toLocaleString()} XLM`
+                  )}
+                </span>
+              </div>
+            )}
 
             {/* Recent Activity Ledger */}
             <div
@@ -462,7 +568,13 @@ export default function Home() {
                 >
                   <Status status="verified">Verified nonprofit</Status>
                 </div>
-                <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "var(--space-xs)" }}>
+                <h3
+                  style={{
+                    fontSize: "1.1rem",
+                    fontWeight: 600,
+                    marginBottom: "var(--space-xs)",
+                  }}
+                >
                   {np.name}
                 </h3>
                 <p
@@ -566,7 +678,11 @@ export default function Home() {
           setSubmitSuccess(null);
         }}
         title="Recommend a Grant"
-        subtitle={selectedNonprofit ? `Recipient: ${selectedNonprofit.name}` : undefined}
+        subtitle={
+          selectedNonprofit
+            ? `Recipient: ${selectedNonprofit.name}`
+            : undefined
+        }
       >
         <form onSubmit={handleRecommendGrant}>
           <div style={{ marginBottom: "var(--space-md)" }}>
