@@ -7,12 +7,17 @@ import {
   Building2,
   Loader2,
   RefreshCw,
+  ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { Button, Card, Status, LedgerRow, Modal, Constellation } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
+import { DepositModal } from "@/components/layout/DepositModal";
 import { useWallet } from "@/lib/WalletContext";
 import { MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
+import { verifyNonprofit, formatEIN, getVerificationStatusText } from "@/lib/verification";
 import { useUserFunds, useAccountBalances } from "@/lib/hooks";
+import type { NonprofitVerification } from "@/lib/verification";
 
 export default function Home() {
   const { connected, address } = useWallet();
@@ -54,10 +59,38 @@ export default function Home() {
   const [grantAmount, setGrantAmount] = useState("");
   const [grantMemo, setGrantMemo] = useState("");
 
+  // Deposit modal state
+  const [showDepositModal, setShowDepositModal] = useState(false);
+  const [selectedFund, setSelectedFund] = useState<{ name: string; address: string } | null>(null);
+
+  // Verification states
+  const [verifyingNonprofit, setVerifyingNonprofit] = useState<string | null>(null);
+  const [verificationResults, setVerificationResults] = useState<Record<string, NonprofitVerification>>({});
+
   // Form submission states
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  // Verify nonprofit handler
+  const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
+    setVerifyingNonprofit(nonprofit.id);
+    try {
+      // Extract EIN from stellarAddress for mock (in real app, would have separate EIN field)
+      const ein = nonprofit.stellarAddress.replace(/[^0-9]/g, "").slice(0, 9) || "123456789";
+      const result = await verifyNonprofit(ein);
+      if (result.success && result.data) {
+        setVerificationResults((prev) => ({
+          ...prev,
+          [nonprofit.id]: result.data!,
+        }));
+      }
+    } catch (err) {
+      console.error("Verification failed:", err);
+    } finally {
+      setVerifyingNonprofit(null);
+    }
+  };
 
   // Handle DAF Fund Creation
   const handleCreateFund = async (e: React.FormEvent) => {
@@ -270,7 +303,10 @@ export default function Home() {
                 disabled={fundsLoading}
                 style={{ padding: "8px 12px", fontSize: "0.85rem" }}
               >
-                <RefreshCw size={14} className={fundsLoading ? "animate-spin" : ""} />
+                <RefreshCw
+                  size={14}
+                  className={fundsLoading ? "animate-spin" : ""}
+                />
               </Button>
               <Button
                 variant="secondary"
@@ -286,8 +322,15 @@ export default function Home() {
 
           {/* Loading state */}
           {fundsLoading && (
-            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
-              <Loader2 size={24} className="animate-spin text-verdigris" style={{ margin: "0 auto" }} />
+            <Card
+              className="w-full"
+              style={{ padding: "var(--space-xl)", textAlign: "center" }}
+            >
+              <Loader2
+                size={24}
+                className="animate-spin text-verdigris"
+                style={{ margin: "0 auto" }}
+              />
               <p className="text-muted" style={{ marginTop: "var(--space-md)" }}>
                 Loading your funds...
               </p>
@@ -296,7 +339,10 @@ export default function Home() {
 
           {/* Error state */}
           {fundsError && !fundsLoading && (
-            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
+            <Card
+              className="w-full"
+              style={{ padding: "var(--space-xl)", textAlign: "center" }}
+            >
               <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
                 Failed to load funds
               </Status>
@@ -309,7 +355,10 @@ export default function Home() {
 
           {/* Empty state */}
           {!fundsLoading && !fundsError && funds.length === 0 && (
-            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
+            <Card
+              className="w-full"
+              style={{ padding: "var(--space-xl)", textAlign: "center" }}
+            >
               <p className="text-muted">No active DAF funds found.</p>
               {connected && (
                 <Button
@@ -331,7 +380,10 @@ export default function Home() {
               <Card
                 key={fund.id}
                 className="w-full"
-                style={{ padding: "var(--space-lg)", marginBottom: "var(--space-md)" }}
+                style={{
+                  padding: "var(--space-lg)",
+                  marginBottom: "var(--space-md)",
+                }}
               >
                 <div
                   className="flex justify-between items-center"
@@ -383,6 +435,13 @@ export default function Home() {
                     variant="secondary"
                     className="w-full"
                     style={{ justifyContent: "center" }}
+                    onClick={() => {
+                      setSelectedFund({
+                        name: fund.name,
+                        address: fund.id,
+                      });
+                      setShowDepositModal(true);
+                    }}
                   >
                     Deposit Assets
                   </Button>
@@ -554,51 +613,101 @@ export default function Home() {
             gap: "var(--space-md)",
           }}
         >
-          {MOCK_NONPROFITS.map((np) => (
-            <Card
-              key={np.id}
-              variant="protocol"
-              className="w-full"
-              style={{ padding: "var(--space-lg)" }}
-            >
-              <div style={{ marginBottom: "var(--space-md)" }}>
-                <div
-                  className="flex gap-sm items-center"
-                  style={{ marginBottom: "var(--space-sm)" }}
-                >
-                  <Status status="verified">Verified nonprofit</Status>
-                </div>
-                <h3
-                  style={{
-                    fontSize: "1.1rem",
-                    fontWeight: 600,
-                    marginBottom: "var(--space-xs)",
-                  }}
-                >
-                  {np.name}
-                </h3>
-                <p
-                  className="text-muted"
-                  style={{ fontSize: "0.9rem", lineHeight: 1.5 }}
-                >
-                  {np.description}
-                </p>
-              </div>
+          {MOCK_NONPROFITS.map((np) => {
+            const verification = verificationResults[np.id];
+            const isVerifying = verifyingNonprofit === np.id;
 
-              <Button
-                variant="primary"
+            return (
+              <Card
+                key={np.id}
+                variant="protocol"
                 className="w-full"
-                style={{ justifyContent: "center" }}
-                onClick={() => {
-                  setSelectedNonprofit(np);
-                  setShowGrantModal(true);
-                }}
+                style={{ padding: "var(--space-lg)" }}
               >
-                <HeartHandshake size={16} />
-                Recommend Grant
-              </Button>
-            </Card>
-          ))}
+                <div style={{ marginBottom: "var(--space-md)" }}>
+                  <div
+                    className="flex gap-sm items-center"
+                    style={{ marginBottom: "var(--space-sm)" }}
+                  >
+                    <Status status="verified">Verified nonprofit</Status>
+                    {verification && (
+                      <Status
+                        status={
+                          verification.status === "verified"
+                            ? "verified"
+                            : "error"
+                        }
+                      >
+                        {getVerificationStatusText(verification)}
+                      </Status>
+                    )}
+                  </div>
+                  <h3
+                    style={{
+                      fontSize: "1.1rem",
+                      fontWeight: 600,
+                      marginBottom: "var(--space-xs)",
+                    }}
+                  >
+                    {np.name}
+                  </h3>
+                  <p
+                    className="text-muted"
+                    style={{ fontSize: "0.9rem", lineHeight: 1.5 }}
+                  >
+                    {np.description}
+                  </p>
+
+                  {/* Verification details */}
+                  {verification && verification.status === "verified" && (
+                    <div
+                      style={{
+                        marginTop: "var(--space-sm)",
+                        padding: "var(--space-sm)",
+                        background: "var(--bg-main)",
+                        borderRadius: "var(--radius-sm)",
+                      }}
+                    >
+                      <div className="flex gap-sm items-center text-dim">
+                        <ShieldCheck size={14} />
+                        <span style={{ fontSize: "0.75rem" }}>
+                          EIN: {formatEIN(verification.ein)} • Deduction eligible
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex gap-sm">
+                  <Button
+                    variant="secondary"
+                    onClick={() => handleVerifyNonprofit(np)}
+                    disabled={isVerifying}
+                    style={{ padding: "8px 12px", fontSize: "0.8rem" }}
+                  >
+                    {isVerifying ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <ShieldCheck size={14} />
+                    )}
+                    Verify
+                  </Button>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    style={{ justifyContent: "center" }}
+                    onClick={() => {
+                      setSelectedNonprofit(np);
+                      setShowGrantModal(true);
+                    }}
+                  >
+                    <HeartHandshake size={16} />
+                    Recommend Grant
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </div>
       </section>
 
@@ -763,6 +872,19 @@ export default function Home() {
           </div>
         </form>
       </Modal>
+
+      {/* Deposit Modal */}
+      {selectedFund && (
+        <DepositModal
+          isOpen={showDepositModal}
+          onClose={() => {
+            setShowDepositModal(false);
+            setSelectedFund(null);
+          }}
+          fundName={selectedFund.name}
+          fundAddress={selectedFund.address}
+        />
+      )}
     </main>
   );
 }
