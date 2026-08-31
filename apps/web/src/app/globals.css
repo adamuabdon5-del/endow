@@ -125,6 +125,11 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--brass-hover);
 }
 
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Protocol Button (verdigris — wallet/chain actions) */
 .btn-protocol {
   background: transparent;
@@ -144,6 +149,11 @@ h1, h2, h3, h4, h5, h6 {
 
 .btn-protocol:hover {
   background: rgba(75, 123, 111, 0.1);
+}
+
+.btn-protocol:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Secondary Button */
@@ -166,6 +176,11 @@ h1, h2, h3, h4, h5, h6 {
 .btn-secondary:hover {
   border-color: var(--border-active);
   background: var(--bg-surface-hover);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Status Label */
@@ -296,6 +311,11 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-dim);
 }
 
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Constellation animation */
 @keyframes draw-in {
   to {
@@ -307,6 +327,16 @@ h1, h2, h3, h4, h5, h6 {
   stroke-dasharray: 1000;
   stroke-dashoffset: 1000;
   animation: draw-in 0.8s ease-out forwards;
+}
+
+/* Loading spinner */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
 
 /* Utility classes */

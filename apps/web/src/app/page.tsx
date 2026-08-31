@@ -2,19 +2,18 @@
 
 import React, { useState } from "react";
 import {
-  Wallet,
   PlusCircle,
   HeartHandshake,
   Building2,
-  ArrowUpRight,
-  Coins,
+  Loader2,
 } from "lucide-react";
 import { Button, Card, Status, LedgerRow, Modal, Constellation } from "@/components/ui";
+import { WalletButton } from "@/components/layout/WalletButton";
+import { useWallet } from "@/lib/WalletContext";
 import { DAFund, MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
 
 export default function Home() {
-  const [walletConnected, setWalletConnected] = useState(false);
-  const [walletAddress, setWalletAddress] = useState("");
+  const { connected, address } = useWallet();
 
   // Active DAF State
   const [funds, setFunds] = useState<DAFund[]>([
@@ -37,47 +36,87 @@ export default function Home() {
   const [grantAmount, setGrantAmount] = useState("");
   const [grantMemo, setGrantMemo] = useState("");
 
-  // Connect Freighter / Stellar Wallet Mock
-  const handleConnectWallet = () => {
-    if (!walletConnected) {
-      setWalletConnected(true);
-      setWalletAddress("GAK4...8821");
-    } else {
-      setWalletConnected(false);
-      setWalletAddress("");
+  // Form submission states
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  // Handle DAF Fund Creation
+  const handleCreateFund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFundName.trim()) return;
+
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    try {
+      // Simulate contract call delay
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      const newFund: DAFund = {
+        id: `fund-${Date.now()}`,
+        name: newFundName.trim(),
+        donor: address || "GAK4...8821",
+        balanceXLM: 1000,
+        balanceUSDC: 500,
+        createdAt: new Date().toISOString().split("T")[0],
+      };
+
+      setFunds([newFund, ...funds]);
+      setSubmitSuccess("DAF fund created successfully!");
+      setNewFundName("");
+      setTimeout(() => {
+        setShowCreateModal(false);
+        setSubmitSuccess(null);
+      }, 1000);
+    } catch (err: any) {
+      setSubmitError(err.message || "Failed to create fund");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // Handle DAF Fund Creation
-  const handleCreateFund = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newFundName) return;
-
-    const newFund: DAFund = {
-      id: `fund-${Date.now()}`,
-      name: newFundName,
-      donor: walletAddress || "GAK4...8821",
-      balanceXLM: 1000,
-      balanceUSDC: 500,
-      createdAt: new Date().toISOString().split("T")[0],
-    };
-
-    setFunds([newFund, ...funds]);
-    setNewFundName("");
-    setShowCreateModal(false);
-  };
-
   // Handle Grant Recommendation
-  const handleRecommendGrant = (e: React.FormEvent) => {
+  const handleRecommendGrant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedNonprofit || !grantAmount) return;
 
-    alert(
-      `Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted to Soroban DAF contract!`
-    );
-    setShowGrantModal(false);
-    setGrantAmount("");
-    setGrantMemo("");
+    // Validation
+    const amount = parseFloat(grantAmount);
+    if (isNaN(amount) || amount <= 0) {
+      setSubmitError("Please enter a valid grant amount");
+      return;
+    }
+    if (amount > 1000000) {
+      setSubmitError("Grant amount exceeds maximum allowed");
+      return;
+    }
+    if (grantMemo.length > 256) {
+      setSubmitError("Memo must be 256 characters or less");
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+    setSubmitSuccess(null);
+
+    try {
+      // Simulate contract call delay
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      setSubmitSuccess(`Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted!`);
+      setTimeout(() => {
+        setShowGrantModal(false);
+        setGrantAmount("");
+        setGrantMemo("");
+        setSubmitSuccess(null);
+      }, 1500);
+    } catch (err: any) {
+      setSubmitError(err.message || "Failed to submit grant recommendation");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -114,10 +153,7 @@ export default function Home() {
 
         <div className="flex items-center gap-md">
           <Status status="pending">Testnet</Status>
-          <Button variant="protocol" onClick={handleConnectWallet}>
-            <Wallet size={16} />
-            {walletConnected ? walletAddress : "Connect Wallet"}
-          </Button>
+          <WalletButton />
         </div>
       </nav>
 
@@ -154,7 +190,11 @@ export default function Home() {
         </div>
 
         <div className="flex gap-md">
-          <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+          <Button
+            variant="primary"
+            onClick={() => setShowCreateModal(true)}
+            disabled={!connected}
+          >
             <PlusCircle size={18} />
             Start a DAF Fund
           </Button>
@@ -163,6 +203,12 @@ export default function Home() {
             Explore Nonprofits
           </Button>
         </div>
+
+        {!connected && (
+          <p className="text-dim" style={{ marginTop: "var(--space-md)", fontSize: "0.85rem" }}>
+            Connect your wallet to create a DAF fund or recommend grants.
+          </p>
+        )}
       </section>
 
       {/* Main Content Grid */}
@@ -186,6 +232,7 @@ export default function Home() {
             <Button
               variant="secondary"
               onClick={() => setShowCreateModal(true)}
+              disabled={!connected}
               style={{ padding: "8px 16px", fontSize: "0.85rem" }}
             >
               <PlusCircle size={14} />
@@ -196,6 +243,16 @@ export default function Home() {
           {funds.length === 0 ? (
             <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
               <p className="text-muted">No active DAF funds found.</p>
+              {connected && (
+                <Button
+                  variant="primary"
+                  onClick={() => setShowCreateModal(true)}
+                  style={{ marginTop: "var(--space-md)" }}
+                >
+                  <PlusCircle size={16} />
+                  Create Your First Fund
+                </Button>
+              )}
             </Card>
           ) : (
             funds.map((fund) => (
@@ -253,7 +310,16 @@ export default function Home() {
                   <Button variant="secondary" className="w-full" style={{ justifyContent: "center" }}>
                     Deposit Assets
                   </Button>
-                  <Button variant="primary" className="w-full" style={{ justifyContent: "center" }}>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    style={{ justifyContent: "center" }}
+                    onClick={() => {
+                      // For demo, select first nonprofit
+                      setSelectedNonprofit(MOCK_NONPROFITS[0]);
+                      setShowGrantModal(true);
+                    }}
+                  >
                     <HeartHandshake size={16} />
                     Recommend Grant
                   </Button>
@@ -427,7 +493,11 @@ export default function Home() {
       {/* Start DAF Modal */}
       <Modal
         isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
+        onClose={() => {
+          setShowCreateModal(false);
+          setSubmitError(null);
+          setSubmitSuccess(null);
+        }}
         title="Start a New DAF Fund"
         subtitle="Instantiate a brand new Soroban DAF smart contract. You will hold donor advisory rights for grant distributions."
       >
@@ -449,20 +519,39 @@ export default function Home() {
               value={newFundName}
               onChange={(e) => setNewFundName(e.target.value)}
               className="input"
+              disabled={submitting}
               required
             />
           </div>
+
+          {/* Status messages */}
+          {submitError && (
+            <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+              {submitError}
+            </Status>
+          )}
+          {submitSuccess && (
+            <Status status="verified" style={{ marginBottom: "var(--space-md)" }}>
+              {submitSuccess}
+            </Status>
+          )}
 
           <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setShowCreateModal(false)}
+              onClick={() => {
+                setShowCreateModal(false);
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
+              disabled={submitting}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Deploy Soroban DAF
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting && <Loader2 size={16} className="animate-spin" />}
+              {submitting ? "Deploying..." : "Deploy Soroban DAF"}
             </Button>
           </div>
         </form>
@@ -471,7 +560,11 @@ export default function Home() {
       {/* Recommend Grant Modal */}
       <Modal
         isOpen={showGrantModal}
-        onClose={() => setShowGrantModal(false)}
+        onClose={() => {
+          setShowGrantModal(false);
+          setSubmitError(null);
+          setSubmitSuccess(null);
+        }}
         title="Recommend a Grant"
         subtitle={selectedNonprofit ? `Recipient: ${selectedNonprofit.name}` : undefined}
       >
@@ -493,6 +586,9 @@ export default function Home() {
               value={grantAmount}
               onChange={(e) => setGrantAmount(e.target.value)}
               className="input"
+              disabled={submitting}
+              min="1"
+              max="1000000"
               required
             />
           </div>
@@ -514,19 +610,39 @@ export default function Home() {
               value={grantMemo}
               onChange={(e) => setGrantMemo(e.target.value)}
               className="input"
+              disabled={submitting}
+              maxLength={256}
             />
           </div>
+
+          {/* Status messages */}
+          {submitError && (
+            <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+              {submitError}
+            </Status>
+          )}
+          {submitSuccess && (
+            <Status status="verified" style={{ marginBottom: "var(--space-md)" }}>
+              {submitSuccess}
+            </Status>
+          )}
 
           <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setShowGrantModal(false)}
+              onClick={() => {
+                setShowGrantModal(false);
+                setSubmitError(null);
+                setSubmitSuccess(null);
+              }}
+              disabled={submitting}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Submit Grant Recommendation
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting && <Loader2 size={16} className="animate-spin" />}
+              {submitting ? "Submitting..." : "Submit Grant Recommendation"}
             </Button>
           </div>
         </form>

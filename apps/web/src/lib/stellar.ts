@@ -1,13 +1,19 @@
-import { Horizon, SorobanRpc } from "@stellar/stellar-sdk";
+import { SorobanRpc, Horizon, Address } from "@stellar/stellar-sdk";
 
 export const STELLAR_NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
-export const STELLAR_RPC_URL = process.env.NEXT_PUBLIC_STELLAR_RPC_URL || "https://soroban-testnet.stellar.org:443";
-export const STELLAR_NETWORK_PASSPHRASE = process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE || "Test SDF Network ; September 2015";
+export const STELLAR_RPC_URL =
+  process.env.NEXT_PUBLIC_STELLAR_RPC_URL || "https://soroban-testnet.stellar.org:443";
+export const STELLAR_NETWORK_PASSPHRASE =
+  process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE ||
+  "Test SDF Network ; September 2015";
 
-export const DAF_FACTORY_CONTRACT_ID = process.env.NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID || "";
+export const DAF_FACTORY_CONTRACT_ID =
+  process.env.NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID || "";
 
 export const sorobanServer = new SorobanRpc.Server(STELLAR_RPC_URL);
-export const horizonServer = new Horizon.Server("https://horizon-testnet.stellar.org");
+export const horizonServer = new Horizon.Server(
+  "https://horizon-testnet.stellar.org"
+);
 
 /**
  * Interface representing a Donor-Advised Fund
@@ -40,7 +46,8 @@ export const MOCK_NONPROFITS: Nonprofit[] = [
     name: "Stellar Education Foundation",
     category: "Education & Literacy",
     stellarAddress: "GBSDF1...EDUCATE",
-    description: "Empowering underserved global communities through open blockchain literacy and tech scholarships.",
+    description:
+      "Empowering underserved global communities through open blockchain literacy and tech scholarships.",
     verified501c3: true,
   },
   {
@@ -48,7 +55,8 @@ export const MOCK_NONPROFITS: Nonprofit[] = [
     name: "Clean Ocean Action",
     category: "Environment & Wildlife",
     stellarAddress: "GBSDF2...OCEAN",
-    description: "Removing plastics and protecting coastal ecosystems using transparent, auditable grant tracking.",
+    description:
+      "Removing plastics and protecting coastal ecosystems using transparent, auditable grant tracking.",
     verified501c3: true,
   },
   {
@@ -56,7 +64,9 @@ export const MOCK_NONPROFITS: Nonprofit[] = [
     name: "Global Relief Initiative",
     category: "Humanitarian Aid",
     stellarAddress: "GBSDF3...RELIEF",
-    description: "Rapid disaster response and medical supplies delivery with instant sub-second payout finality.",
+    description:
+      "Rapid disaster response and medical supplies delivery with instant sub-second payout finality.",
     verified501c3: true,
   },
 ];
+
