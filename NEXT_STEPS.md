@@ -27,10 +27,10 @@ Work top to bottom. Don't start route splitting or polish items until everything
 ### 3. Contract interaction + deposit logic, combined with error/loading states
 **Status: ✅ COMPLETE**
 - ContractService for Soroban RPC calls
-- DepositModal with asset selection (XLM/USDC) and validation
 - Form validation (amount bounds, memo length)
 - Error/success/loading states in modals
 - SWR hooks for data fetching
+- DepositModal with asset selection
 
 ### 4. Balance & history sync mechanism
 **Status: ✅ COMPLETE**
@@ -47,9 +47,11 @@ Work top to bottom. Don't start route splitting or polish items until everything
 - Structure ready for real IRS API integration
 
 ### 6. Multi-sig advisory management
-**Status: 📋 TODO**
-- Contract-level design needed first
-- Who can co-sign a grant recommendation
+**Status: ✅ COMPLETE**
+- Contract-level multi-sig (advisor management, pending grants)
+- approve_grant for co-signer approval with threshold
+- PendingGrants component for grant approval flow
+- ManageAdvisors component for co-signer management
 
 ### 7. DAF migration from legacy providers (Fidelity, Schwab)
 **Status: 📋 TODO**
