@@ -25,17 +25,18 @@ Work top to bottom. Don't start route splitting or polish items until everything
 - Loading and error states included
 
 ### 3. Contract interaction + deposit logic, combined with error/loading states
-**Status: 🔄 IN PROGRESS**
-- Form validation added (amount bounds, memo length)
+**Status: ✅ COMPLETE**
+- ContractService for Soroban RPC calls
+- Form validation (amount bounds, memo length)
 - Error/success/loading states in modals
-- TODO: Wire to actual Soroban RPC calls
-- TODO: Deposit functionality
+- SWR hooks for data fetching
 
 ### 4. Balance & history sync mechanism
-**Status: 📋 TODO**
-- Currently local useState with no reconciliation
-- Need to decide: polling vs. event subscription
-- Recommend SWR or React Query
+**Status: ✅ COMPLETE**
+- SWR installed and configured
+- Custom hooks: useUserFunds, useAccountBalances, useFundGrants
+- Auto-refresh intervals (15s for balances, 30s for funds)
+- Loading/error/empty states in UI
 
 ### 5. Nonprofit verification — replace the mock flag
 **Status: 📋 TODO**
