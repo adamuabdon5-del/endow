@@ -1,53 +1,50 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { 
-  Sparkles, 
-  Wallet, 
-  PlusCircle, 
-  HeartHandshake, 
-  Building2, 
-  ShieldCheck, 
-  ArrowUpRight, 
-  Search,
-  ExternalLink,
-  Coins
-} from 'lucide-react';
-import { DAFund, MOCK_NONPROFITS, Nonprofit } from '../lib/stellar';
+import React, { useState } from "react";
+import {
+  Wallet,
+  PlusCircle,
+  HeartHandshake,
+  Building2,
+  ArrowUpRight,
+  Coins,
+} from "lucide-react";
+import { Button, Card, Status, LedgerRow, Modal, Constellation } from "@/components/ui";
+import { DAFund, MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
 
 export default function Home() {
   const [walletConnected, setWalletConnected] = useState(false);
-  const [walletAddress, setWalletAddress] = useState('');
-  
+  const [walletAddress, setWalletAddress] = useState("");
+
   // Active DAF State
   const [funds, setFunds] = useState<DAFund[]>([
     {
-      id: 'fund-101',
-      name: 'Stellar Climate & Education DAF',
-      donor: 'GAK4...8821',
+      id: "fund-101",
+      name: "Stellar Climate & Education DAF",
+      donor: "GAK4...8821",
       balanceXLM: 12500,
       balanceUSDC: 4500,
-      createdAt: '2026-07-15',
+      createdAt: "2026-07-15",
     },
   ]);
 
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newFundName, setNewFundName] = useState('');
+  const [newFundName, setNewFundName] = useState("");
 
   const [showGrantModal, setShowGrantModal] = useState(false);
   const [selectedNonprofit, setSelectedNonprofit] = useState<Nonprofit | null>(null);
-  const [grantAmount, setGrantAmount] = useState('');
-  const [grantMemo, setGrantMemo] = useState('');
+  const [grantAmount, setGrantAmount] = useState("");
+  const [grantMemo, setGrantMemo] = useState("");
 
   // Connect Freighter / Stellar Wallet Mock
   const handleConnectWallet = () => {
     if (!walletConnected) {
       setWalletConnected(true);
-      setWalletAddress('GAK4...8821');
+      setWalletAddress("GAK4...8821");
     } else {
       setWalletConnected(false);
-      setWalletAddress('');
+      setWalletAddress("");
     }
   };
 
@@ -59,14 +56,14 @@ export default function Home() {
     const newFund: DAFund = {
       id: `fund-${Date.now()}`,
       name: newFundName,
-      donor: walletAddress || 'GAK4...8821',
+      donor: walletAddress || "GAK4...8821",
       balanceXLM: 1000,
       balanceUSDC: 500,
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: new Date().toISOString().split("T")[0],
     };
 
     setFunds([newFund, ...funds]);
-    setNewFundName('');
+    setNewFundName("");
     setShowCreateModal(false);
   };
 
@@ -75,320 +72,466 @@ export default function Home() {
     e.preventDefault();
     if (!selectedNonprofit || !grantAmount) return;
 
-    alert(`Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted to Soroban DAF contract!`);
+    alert(
+      `Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted to Soroban DAF contract!`
+    );
     setShowGrantModal(false);
-    setGrantAmount('');
-    setGrantMemo('');
+    setGrantAmount("");
+    setGrantMemo("");
   };
 
   return (
-    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 20px 80px 20px' }}>
+    <main
+      style={{
+        maxWidth: "1100px",
+        margin: "0 auto",
+        padding: "0 var(--space-lg) var(--space-3xl)",
+      }}
+    >
       {/* Navigation */}
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', marginBottom: '40px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{
-            background: 'linear-gradient(135deg, #6366f1, #f59e0b)',
-            padding: '10px',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Sparkles size={24} color="#ffffff" />
-          </div>
-          <div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 700, margin: 0 }}>EndowStellar</h2>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>Onchain DAFs on Soroban</span>
-          </div>
+      <nav
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "var(--space-lg) 0",
+          borderBottom: "1px solid var(--border-hairline)",
+          marginBottom: "var(--space-3xl)",
+        }}
+      >
+        <div className="flex items-center gap-md">
+          <span
+            style={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 600,
+              fontSize: "1.2rem",
+              color: "var(--text-main)",
+            }}
+          >
+            EndowStellar
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <span className="badge badge-stellar">
-            Stellar Testnet
-          </span>
-          
-          <button className={walletConnected ? "btn-secondary" : "btn-primary"} onClick={handleConnectWallet}>
-            <Wallet size={18} />
-            {walletConnected ? `${walletAddress}` : 'Connect Wallet'}
-          </button>
+        <div className="flex items-center gap-md">
+          <Status status="pending">Testnet</Status>
+          <Button variant="protocol" onClick={handleConnectWallet}>
+            <Wallet size={16} />
+            {walletConnected ? walletAddress : "Connect Wallet"}
+          </Button>
         </div>
       </nav>
 
-      {/* Hero Banner */}
-      <section className="glass-panel" style={{ padding: '40px', marginBottom: '40px', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ maxWidth: '680px' }}>
-          <span className="badge badge-stellar" style={{ marginBottom: '16px' }}>
-            <Coins size={14} style={{ marginRight: '6px' }} /> Low-Fee Crypto Philanthropy
-          </span>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1.2, marginBottom: '16px' }}>
-            Transforming Giving with <span className="gradient-text">Stellar Endowment Funds</span>
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '1.05rem', lineHeight: 1.6, marginBottom: '28px' }}>
-            Open a tax-exempt Donor-Advised Fund (DAF) on Stellar. Deposit XLM or USDC, grow your impact, and disburse grants to 501(c)(3) charities with instant finality.
-          </p>
-          
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-            <button className="btn-primary" onClick={() => setShowCreateModal(true)}>
-              <PlusCircle size={18} /> Start a DAF Fund
-            </button>
-            <a href="#nonprofits" className="btn-secondary" style={{ textDecoration: 'none' }}>
-              <Building2 size={18} /> Explore Nonprofits
-            </a>
-          </div>
+      {/* Hero Section */}
+      <section style={{ marginBottom: "var(--space-3xl)" }}>
+        <h1
+          style={{
+            fontSize: "2.75rem",
+            fontWeight: 600,
+            lineHeight: 1.15,
+            marginBottom: "var(--space-md)",
+            maxWidth: "600px",
+          }}
+        >
+          Give with permanence.
+        </h1>
+        <p
+          style={{
+            color: "var(--text-muted)",
+            fontSize: "1.05rem",
+            lineHeight: 1.6,
+            maxWidth: "520px",
+            marginBottom: "var(--space-xl)",
+          }}
+        >
+          Tax-deductible donor-advised funds on Stellar. Deposit XLM or USDC,
+          grow your impact, and disburse grants to 501(c)(3) charities with
+          instant finality.
+        </p>
+
+        {/* Constellation - signature motif */}
+        <div style={{ margin: "var(--space-xl) 0" }}>
+          <Constellation />
+        </div>
+
+        <div className="flex gap-md">
+          <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+            <PlusCircle size={18} />
+            Start a DAF Fund
+          </Button>
+          <Button variant="secondary">
+            <Building2 size={18} />
+            Explore Nonprofits
+          </Button>
         </div>
       </section>
 
-      {/* Main Grid Section */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', marginBottom: '48px' }}>
-        
+      {/* Main Content Grid */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))",
+          gap: "var(--space-xl)",
+          marginBottom: "var(--space-3xl)",
+        }}
+      >
         {/* Your DAFs Column */}
         <section>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Your Donor-Advised Funds</h3>
-            <button className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={() => setShowCreateModal(true)}>
-              + New Fund
-            </button>
+          <div
+            className="flex justify-between items-center"
+            style={{ marginBottom: "var(--space-lg)" }}
+          >
+            <h2 style={{ fontSize: "1.15rem", fontWeight: 600 }}>
+              Your Donor-Advised Funds
+            </h2>
+            <Button
+              variant="secondary"
+              onClick={() => setShowCreateModal(true)}
+              style={{ padding: "8px 16px", fontSize: "0.85rem" }}
+            >
+              <PlusCircle size={14} />
+              New Fund
+            </Button>
           </div>
 
           {funds.length === 0 ? (
-            <div className="glass-panel" style={{ padding: '32px', textAlign: 'center' }}>
-              <p style={{ color: 'var(--text-muted)' }}>No active DAF funds found.</p>
-            </div>
+            <Card className="w-full" style={{ padding: "var(--space-xl)", textAlign: "center" }}>
+              <p className="text-muted">No active DAF funds found.</p>
+            </Card>
           ) : (
             funds.map((fund) => (
-              <div key={fund.id} className="glass-panel" style={{ padding: '24px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+              <Card
+                key={fund.id}
+                className="w-full"
+                style={{ padding: "var(--space-lg)", marginBottom: "var(--space-md)" }}
+              >
+                <div
+                  className="flex justify-between items-center"
+                  style={{ marginBottom: "var(--space-md)" }}
+                >
                   <div>
-                    <h4 style={{ fontSize: '1.1rem', fontWeight: 700 }}>{fund.name}</h4>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Advisor: {fund.donor}</span>
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: 600 }}>
+                      {fund.name}
+                    </h3>
+                    <span className="text-dim" style={{ fontSize: "0.85rem" }}>
+                      Advisor: {fund.donor}
+                    </span>
                   </div>
-                  <span className="badge badge-verified">Active DAF</span>
+                  <Status status="verified">Active DAF</Status>
                 </div>
 
-                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>XLM Balance</span>
-                    <strong style={{ color: 'var(--stellar-gold)' }}>{fund.balanceXLM.toLocaleString()} XLM</strong>
+                {/* Ledger-style balance display */}
+                <div
+                  style={{
+                    background: "var(--bg-main)",
+                    padding: "var(--space-md)",
+                    borderRadius: "var(--radius-sm)",
+                    marginBottom: "var(--space-md)",
+                  }}
+                >
+                  <div
+                    className="flex justify-between"
+                    style={{ marginBottom: "var(--space-xs)" }}
+                  >
+                    <span className="text-muted" style={{ fontSize: "0.85rem" }}>
+                      XLM Balance
+                    </span>
+                    <strong className="text-brass ledger-row__amount">
+                      {fund.balanceXLM.toLocaleString()} XLM
+                    </strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>USDC Balance</span>
-                    <strong style={{ color: '#818cf8' }}>${fund.balanceUSDC.toLocaleString()} USDC</strong>
+                  <div className="flex justify-between">
+                    <span className="text-muted" style={{ fontSize: "0.85rem" }}>
+                      USDC Balance
+                    </span>
+                    <strong className="text-verdigris ledger-row__amount">
+                      ${fund.balanceUSDC.toLocaleString()} USDC
+                    </strong>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button className="btn-secondary" style={{ flex: 1, justifyContent: 'center', fontSize: '0.85rem' }}>
+                <div className="flex gap-sm">
+                  <Button variant="secondary" className="w-full" style={{ justifyContent: "center" }}>
                     Deposit Assets
-                  </button>
-                  <a href="#nonprofits" className="btn-primary" style={{ flex: 1, justifyContent: 'center', fontSize: '0.85rem', textDecoration: 'none' }}>
+                  </Button>
+                  <Button variant="primary" className="w-full" style={{ justifyContent: "center" }}>
+                    <HeartHandshake size={16} />
                     Recommend Grant
-                  </a>
+                  </Button>
                 </div>
-              </div>
+              </Card>
             ))
           )}
         </section>
 
         {/* Impact Overview Column */}
         <section>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '16px' }}>Philanthropic Impact</h3>
-          
-          <div className="glass-panel" style={{ padding: '24px', marginBottom: '16px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+          <h2
+            style={{
+              fontSize: "1.15rem",
+              fontWeight: 600,
+              marginBottom: "var(--space-lg)",
+            }}
+          >
+            Philanthropic Impact
+          </h2>
+
+          <Card className="w-full" style={{ padding: "var(--space-lg)" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "var(--space-lg)",
+                marginBottom: "var(--space-lg)",
+              }}
+            >
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Granted</span>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--primary-glow)' }}>35,000 XLM</h3>
+                <span
+                  className="text-muted"
+                  style={{ fontSize: "0.85rem", display: "block" }}
+                >
+                  Total Granted
+                </span>
+                <span
+                  className="text-verdigris"
+                  style={{
+                    fontSize: "1.5rem",
+                    fontWeight: 500,
+                    fontFamily: "var(--font-body)",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  35,000 XLM
+                </span>
               </div>
               <div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Charities Supported</span>
-                <h3 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#4ade80' }}>12 Nonprofits</h3>
+                <span
+                  className="text-muted"
+                  style={{ fontSize: "0.85rem", display: "block" }}
+                >
+                  Charities Supported
+                </span>
+                <span
+                  style={{
+                    fontSize: "1.5rem",
+                    fontWeight: 500,
+                    color: "var(--text-main)",
+                    fontFamily: "var(--font-body)",
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
+                  12
+                </span>
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                <ShieldCheck size={16} color="#4ade80" />
-                100% Tax-deductible contributions on Stellar.
-              </div>
+            {/* Recent Activity Ledger */}
+            <div
+              style={{
+                borderTop: "1px solid var(--border-hairline)",
+                paddingTop: "var(--space-md)",
+              }}
+            >
+              <h4
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 500,
+                  color: "var(--text-muted)",
+                  marginBottom: "var(--space-md)",
+                }}
+              >
+                Recent Activity
+              </h4>
+              <LedgerRow
+                date="Aug 29"
+                description="Deposit"
+                amount="2,400 USDC"
+                type="in"
+              />
+              <LedgerRow
+                date="Aug 24"
+                description="Grant to Clean Ocean"
+                amount="500 USDC"
+                type="out"
+              />
+              <LedgerRow
+                date="Aug 18"
+                description="Deposit"
+                amount="1,200 XLM"
+                type="in"
+              />
             </div>
-          </div>
+          </Card>
         </section>
       </div>
 
       {/* Nonprofits Directory Section */}
-      <section id="nonprofits" style={{ marginTop: '40px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <div>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Explore Verified Nonprofits</h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Recommend DAF grants directly to 501(c)(3) tax-exempt organizations.</p>
-          </div>
+      <section>
+        <div style={{ marginBottom: "var(--space-lg)" }}>
+          <h2 style={{ fontSize: "1.4rem", fontWeight: 600 }}>
+            Verified Nonprofits
+          </h2>
+          <p className="text-muted" style={{ fontSize: "0.9rem" }}>
+            Recommend DAF grants directly to 501(c)(3) tax-exempt organizations.
+          </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+            gap: "var(--space-md)",
+          }}
+        >
           {MOCK_NONPROFITS.map((np) => (
-            <div key={np.id} className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                  <span className="badge badge-stellar" style={{ fontSize: '0.7rem' }}>{np.category}</span>
-                  {np.verified501c3 && <span className="badge badge-verified" style={{ fontSize: '0.7rem' }}>501(c)(3) Verified</span>}
+            <Card
+              key={np.id}
+              variant="protocol"
+              className="w-full"
+              style={{ padding: "var(--space-lg)" }}
+            >
+              <div style={{ marginBottom: "var(--space-md)" }}>
+                <div
+                  className="flex gap-sm items-center"
+                  style={{ marginBottom: "var(--space-sm)" }}
+                >
+                  <Status status="verified">Verified nonprofit</Status>
                 </div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '8px' }}>{np.name}</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '16px' }}>{np.description}</p>
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "var(--space-xs)" }}>
+                  {np.name}
+                </h3>
+                <p
+                  className="text-muted"
+                  style={{ fontSize: "0.9rem", lineHeight: 1.5 }}
+                >
+                  {np.description}
+                </p>
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '16px' }}>
-                <button 
-                  className="btn-primary" 
-                  style={{ width: '100%', justifyContent: 'center' }}
-                  onClick={() => {
-                    setSelectedNonprofit(np);
-                    setShowGrantModal(true);
-                  }}
-                >
-                  <HeartHandshake size={16} /> Recommend Grant
-                </button>
-              </div>
-            </div>
+              <Button
+                variant="primary"
+                className="w-full"
+                style={{ justifyContent: "center" }}
+                onClick={() => {
+                  setSelectedNonprofit(np);
+                  setShowGrantModal(true);
+                }}
+              >
+                <HeartHandshake size={16} />
+                Recommend Grant
+              </Button>
+            </Card>
           ))}
         </div>
       </section>
 
       {/* Start DAF Modal */}
-      {showCreateModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '20px'
-        }}>
-          <div className="glass-panel" style={{ padding: '32px', maxWidth: '480px', width: '100%' }}>
-            <h3 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '12px' }}>Start a New DAF Fund</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '20px' }}>
-              Instantiate a brand new Soroban DAF smart contract. You will hold donor advisory rights for grant distributions.
-            </p>
-
-            <form onSubmit={handleCreateFund}>
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  DAF Fund Name
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Hope & Innovation Foundation" 
-                  value={newFundName}
-                  onChange={(e) => setNewFundName(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid var(--border-light)',
-                    color: '#fff',
-                    outline: 'none'
-                  }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn-secondary" onClick={() => setShowCreateModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Deploy Soroban DAF
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Start a New DAF Fund"
+        subtitle="Instantiate a brand new Soroban DAF smart contract. You will hold donor advisory rights for grant distributions."
+      >
+        <form onSubmit={handleCreateFund}>
+          <div style={{ marginBottom: "var(--space-lg)" }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.85rem",
+                color: "var(--text-muted)",
+                marginBottom: "var(--space-sm)",
+              }}
+            >
+              DAF Fund Name
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Hope & Innovation Foundation"
+              value={newFundName}
+              onChange={(e) => setNewFundName(e.target.value)}
+              className="input"
+              required
+            />
           </div>
-        </div>
-      )}
+
+          <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowCreateModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Deploy Soroban DAF
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Recommend Grant Modal */}
-      {showGrantModal && selectedNonprofit && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.75)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: '20px'
-        }}>
-          <div className="glass-panel" style={{ padding: '32px', maxWidth: '480px', width: '100%' }}>
-            <h3 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '8px' }}>Recommend a Grant</h3>
-            <span style={{ fontSize: '0.85rem', color: 'var(--primary-glow)', display: 'block', marginBottom: '20px' }}>
-              Recipient: {selectedNonprofit.name}
-            </span>
-
-            <form onSubmit={handleRecommendGrant}>
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  Grant Amount (XLM)
-                </label>
-                <input 
-                  type="number" 
-                  placeholder="e.g. 500" 
-                  value={grantAmount}
-                  onChange={(e) => setGrantAmount(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid var(--border-light)',
-                    color: '#fff',
-                    outline: 'none'
-                  }}
-                  required
-                />
-              </div>
-
-              <div style={{ marginBottom: '24px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                  Grant Purpose / Note
-                </label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. Annual clean water initiative support" 
-                  value={grantMemo}
-                  onChange={(e) => setGrantMemo(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid var(--border-light)',
-                    color: '#fff',
-                    outline: 'none'
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                <button type="button" className="btn-secondary" onClick={() => setShowGrantModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Submit Grant Recommendation
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showGrantModal}
+        onClose={() => setShowGrantModal(false)}
+        title="Recommend a Grant"
+        subtitle={selectedNonprofit ? `Recipient: ${selectedNonprofit.name}` : undefined}
+      >
+        <form onSubmit={handleRecommendGrant}>
+          <div style={{ marginBottom: "var(--space-md)" }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.85rem",
+                color: "var(--text-muted)",
+                marginBottom: "var(--space-sm)",
+              }}
+            >
+              Grant Amount (XLM)
+            </label>
+            <input
+              type="number"
+              placeholder="e.g. 500"
+              value={grantAmount}
+              onChange={(e) => setGrantAmount(e.target.value)}
+              className="input"
+              required
+            />
           </div>
-        </div>
-      )}
+
+          <div style={{ marginBottom: "var(--space-lg)" }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.85rem",
+                color: "var(--text-muted)",
+                marginBottom: "var(--space-sm)",
+              }}
+            >
+              Grant Purpose / Note
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Annual clean water initiative support"
+              value={grantMemo}
+              onChange={(e) => setGrantMemo(e.target.value)}
+              className="input"
+            />
+          </div>
+
+          <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowGrantModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Submit Grant Recommendation
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </main>
   );
 }
+
