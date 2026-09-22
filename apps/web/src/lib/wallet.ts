@@ -109,8 +109,21 @@ export async function signTransaction(
   const freighter = await getFreighterApi();
 
   try {
-    const signedXdr = await freighter.signTransaction(xdr, network);
-    return signedXdr;
+    // Support both Freighter API shapes (legacy string network + options object)
+    let signed: any;
+    try {
+      signed = await freighter.signTransaction(xdr, {
+        network,
+        networkPassphrase:
+          network === "TESTNET" || network === "Test SDF Network ; September 2015"
+            ? "Test SDF Network ; September 2015"
+            : network,
+      });
+    } catch {
+      signed = await freighter.signTransaction(xdr, network);
+    }
+
+    return typeof signed === "string" ? signed : signed?.signedTxXdr || signed;
   } catch (error: any) {
     if (error?.code === "SIGNATURE_REJECTED") {
       throw new Error("Transaction rejected by user");

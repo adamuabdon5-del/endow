@@ -1,84 +1,77 @@
 "use client";
 
-import useSWR, { SWRConfiguration } from "swr";
-import { ContractService, getContractService } from "@/lib/contracts";
-import { sorobanServer, horizonServer, DAFund, Nonprofit } from "@/lib/stellar";
+import useSWR, { SWRConfiguration, mutate as globalMutate } from "swr";
+import { getContractService, toStroops, tokenContractId } from "@/lib/contracts";
+import { horizonServer, DAFund } from "@/lib/stellar";
 import { useWallet } from "@/lib/WalletContext";
-
-/**
- * Fetcher function for SWR
- */
-const fetcher = (fn: () => Promise<any>) => fn();
+import { signTransaction } from "@/lib/wallet";
 
 // ============================================================
 // Hooks for Factory Contract
 // ============================================================
 
-/**
- * Fetch all registered DAF funds from the factory
- */
 export function useAllFunds(config?: SWRConfiguration) {
   const contractService = getContractService();
 
-  return useSWR(
-    "all-funds",
-    () => contractService.getAllFunds(),
-    {
-      refreshInterval: 30000, // Poll every 30 seconds
-      ...config,
-    }
-  );
+  return useSWR("all-funds", () => contractService.getAllFunds(), {
+    refreshInterval: 30000,
+    ...config,
+  });
 }
 
-// ============================================================
-// Hooks for Individual DAF Fund
-// ============================================================
-
-/**
- * Fetch donor address for a specific fund
- */
 export function useFundDonor(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
   return useSWR(
     fundAddress ? `fund-donor-${fundAddress}` : null,
     () => contractService.getDonor(fundAddress!),
-    {
-      refreshInterval: 30000,
-      ...config,
-    }
+    { refreshInterval: 30000, ...config }
   );
 }
 
-/**
- * Fetch name for a specific fund
- */
 export function useFundName(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
   return useSWR(
     fundAddress ? `fund-name-${fundAddress}` : null,
     () => contractService.getName(fundAddress!),
-    {
-      refreshInterval: 30000,
-      ...config,
-    }
+    { refreshInterval: 30000, ...config }
   );
 }
 
-/**
- * Fetch grant history for a specific fund
- */
 export function useFundGrants(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
   return useSWR(
     fundAddress ? `fund-grants-${fundAddress}` : null,
     () => contractService.getGrants(fundAddress!),
-    {
-      refreshInterval: 15000, // Grant history changes more frequently
-      ...config,
-    }
+    { refreshInterval: 15000, ...config }
+  );
+}
+
+export function usePendingGrants(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `pending-grants-${fundAddress}` : null,
+    async () => {
+      const [pending, required] = await Promise.all([
+        contractService.getPendingGrants(fundAddress!),
+        contractService.getRequiredApprovals(fundAddress!),
+      ]);
+      return { pending, required };
+    },
+    { refreshInterval: 15000, ...config }
+  );
+}
+
+export function useFundAdvisors(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `fund-advisors-${fundAddress}` : null,
+    () => contractService.getAdvisors(fundAddress!),
+    { refreshInterval: 30000, ...config }
   );
 }
 
@@ -86,9 +79,6 @@ export function useFundGrants(fundAddress: string | null, config?: SWRConfigurat
 // Hooks for Account Balances
 // ============================================================
 
-/**
- * Fetch XLM balance for an address
- */
 export function useXLMBalance(address: string | null, config?: SWRConfiguration) {
   return useSWR(
     address ? `xlm-balance-${address}` : null,
@@ -102,16 +92,10 @@ export function useXLMBalance(address: string | null, config?: SWRConfiguration)
         return "0";
       }
     },
-    {
-      refreshInterval: 15000,
-      ...config,
-    }
+    { refreshInterval: 15000, ...config }
   );
 }
 
-/**
- * Fetch all balances for an address
- */
 export function useAccountBalances(address: string | null, config?: SWRConfiguration) {
   return useSWR(
     address ? `account-balances-${address}` : null,
@@ -124,21 +108,14 @@ export function useAccountBalances(address: string | null, config?: SWRConfigura
         return [];
       }
     },
-    {
-      refreshInterval: 15000,
-      ...config,
-    }
+    { refreshInterval: 15000, ...config }
   );
 }
 
 // ============================================================
-// Hooks for User Funds (combined data)
+// Hooks for User Funds
 // ============================================================
 
-/**
- * Fetch all data for a user's DAF funds
- * Combines on-chain data with local state
- */
 export function useUserFunds(config?: SWRConfiguration) {
   const { address, connected } = useWallet();
   const contractService = getContractService();
@@ -149,34 +126,21 @@ export function useUserFunds(config?: SWRConfiguration) {
       if (!connected || !address) return [];
 
       try {
-        // Get all funds from factory
-        const allFunds = await contractService.getAllFunds();
+        const userFunds = await contractService.getFundsByDonor(address);
 
-        // Filter funds belonging to current user
-        const userFunds = allFunds.filter(
-          (fund: any) => fund.donor === address
-        );
-
-        // Enrich with additional data
         const enrichedFunds: DAFund[] = await Promise.all(
-          userFunds.map(async (fund: any) => {
+          userFunds.map(async (fund) => {
             const [donor, name, grants] = await Promise.all([
-              contractService.getDonor(fund.fund_address).catch(() => fund.donor),
-              contractService.getName(fund.fund_address).catch(() => fund.fund_name),
-              contractService.getGrants(fund.fund_address).catch(() => []),
+              contractService.getDonor(fund.fundAddress).catch(() => fund.donor),
+              contractService.getName(fund.fundAddress).catch(() => fund.fundName),
+              contractService.getGrants(fund.fundAddress).catch(() => []),
             ]);
 
-            // Calculate balance from grants (simplified)
-            const totalGranted = grants.reduce(
-              (sum: number, g: any) => sum + Number(g.amount),
-              0
-            );
-
             return {
-              id: fund.fund_address,
+              id: fund.fundAddress,
               name,
               donor,
-              balanceXLM: 0, // Would need token contract calls
+              balanceXLM: 0,
               balanceUSDC: 0,
               createdAt: new Date().toISOString().split("T")[0],
               grants,
@@ -190,52 +154,104 @@ export function useUserFunds(config?: SWRConfiguration) {
         return [];
       }
     },
-    {
-      refreshInterval: 30000,
-      ...config,
-    }
+    { refreshInterval: 30000, ...config }
   );
+}
+
+export function refreshUserFunds(address: string) {
+  return globalMutate(`user-funds-${address}`);
 }
 
 // ============================================================
 // Mutation Helpers
 // ============================================================
 
-/**
- * Create a new DAF fund
- * This is a mutation - call it directly, not via SWR
- */
 export async function createDAFFund(
   donorAddress: string,
-  fundName: string,
-  signTransaction: (xdr: string) => Promise<string>
+  fundName: string
 ): Promise<{ fundAddress: string; txHash: string }> {
-  // This would deploy a new DAF contract
-  // For now, return mock data
-  throw new Error("Contract deployment not yet implemented");
+  const contractService = getContractService();
+  return contractService.createFund(donorAddress, fundName, signTransaction);
 }
 
-/**
- * Recommend a grant
- * This is a mutation - call it directly, not via SWR
- */
-export async function recommendGrant(
+export async function depositToFund(
+  fromAddress: string,
   fundAddress: string,
-  tokenAddress: string,
+  asset: "XLM" | "USDC",
+  amount: string
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  const tokenAddress = tokenContractId(asset);
+  const amountStroops = toStroops(amount);
+  return contractService.deposit(
+    fromAddress,
+    fundAddress,
+    tokenAddress,
+    amountStroops,
+    signTransaction
+  );
+}
+
+export async function recommendGrant(
+  callerAddress: string,
+  fundAddress: string,
   recipient: string,
   amount: string,
   memo: string,
-  signTransaction: (xdr: string) => Promise<string>
-): Promise<{ txHash: string }> {
+  asset: "XLM" | "USDC" = "XLM"
+): Promise<{ grantId: number; txHash: string }> {
   const contractService = getContractService();
-  const txHash = await contractService.recommendGrant(
+  const tokenAddress = tokenContractId(asset);
+  const amountStroops = toStroops(amount);
+  return contractService.recommendGrant(
+    callerAddress,
     fundAddress,
     tokenAddress,
     recipient,
-    amount,
-    memo
+    amountStroops,
+    memo,
+    signTransaction
   );
-
-  return { txHash: String(txHash) };
 }
 
+export async function approveGrant(
+  callerAddress: string,
+  fundAddress: string,
+  grantId: number
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  return contractService.approveGrant(
+    callerAddress,
+    fundAddress,
+    grantId,
+    signTransaction
+  );
+}
+
+export async function addAdvisor(
+  callerAddress: string,
+  fundAddress: string,
+  advisorAddress: string
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  return contractService.addAdvisor(
+    callerAddress,
+    fundAddress,
+    advisorAddress,
+    signTransaction
+  );
+}
+
+export async function removeAdvisor(
+  callerAddress: string,
+  fundAddress: string,
+  advisorAddress: string
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  return contractService.removeAdvisor(
+    callerAddress,
+    fundAddress,
+    advisorAddress,
+    signTransaction
+  );
+}

@@ -18,7 +18,13 @@ import { PendingGrants } from "@/components/layout/PendingGrants";
 import { useWallet } from "@/lib/WalletContext";
 import { MOCK_NONPROFITS, Nonprofit } from "@/lib/stellar";
 import { verifyNonprofit, formatEIN, getVerificationStatusText } from "@/lib/verification";
-import { useUserFunds, useAccountBalances } from "@/lib/hooks";
+import {
+  useUserFunds,
+  useAccountBalances,
+  createDAFFund,
+  recommendGrant,
+} from "@/lib/hooks";
+import { DAF_FACTORY_CONTRACT_ID } from "@/lib/stellar";
 import type { NonprofitVerification } from "@/lib/verification";
 
 export default function Home() {
@@ -88,16 +94,8 @@ export default function Home() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
-  // Mock advisors for demo
-  const mockAdvisors: Record<string, string[]> = {
-    "fund-101": ["GAK4...8821", "GB22...5673", "GC33...9012"],
-  };
-
-  const advisorsForFund = (fundId: string): string[] =>
-    mockAdvisors[fundId] || [];
-
   const isDonorOfFund = (fundDonor: string): boolean =>
-    Boolean(connected && (fundDonor === address || fundDonor === "GAK4...8821"));
+    Boolean(connected && address && fundDonor === address);
 
   // Verify nonprofit handler
   const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
@@ -123,24 +121,39 @@ export default function Home() {
     e.preventDefault();
     if (!newFundName.trim()) return;
 
+    if (!connected || !address) {
+      setSubmitError("Please connect your wallet first");
+      return;
+    }
+    if (!DAF_FACTORY_CONTRACT_ID) {
+      setSubmitError(
+        "Factory contract ID is not configured. Set NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID after deploy."
+      );
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const { fundAddress, txHash } = await createDAFFund(
+        address,
+        newFundName.trim()
+      );
 
-      const newFund = {
-        id: `fund-${Date.now()}`,
-        name: newFundName.trim(),
-        donor: address || "GAK4...8821",
-        balanceXLM: 1000,
-        balanceUSDC: 500,
-        createdAt: new Date().toISOString().split("T")[0],
-      };
-
-      setLocalFunds([newFund, ...localFunds]);
-      setSubmitSuccess("DAF fund created successfully!");
+      setLocalFunds([
+        {
+          id: fundAddress,
+          name: newFundName.trim(),
+          donor: address,
+          balanceXLM: 0,
+          balanceUSDC: 0,
+          createdAt: new Date().toISOString().split("T")[0],
+        },
+        ...localFunds,
+      ]);
+      setSubmitSuccess(`DAF deployed at ${fundAddress.slice(0, 8)}… (tx ${txHash.slice(0, 8)}…)`);
       setNewFundName("");
 
       refreshFunds();
@@ -148,7 +161,7 @@ export default function Home() {
       setTimeout(() => {
         setShowCreateModal(false);
         setSubmitSuccess(null);
-      }, 1000);
+      }, 2000);
     } catch (err: any) {
       setSubmitError(err.message || "Failed to create fund");
     } finally {
@@ -160,6 +173,15 @@ export default function Home() {
   const handleRecommendGrant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedNonprofit || !grantAmount) return;
+
+    if (!connected || !address) {
+      setSubmitError("Please connect your wallet first");
+      return;
+    }
+    if (!selectedFund) {
+      setSubmitError("Select a DAF fund before recommending a grant");
+      return;
+    }
 
     const amount = parseFloat(grantAmount);
     if (isNaN(amount) || amount <= 0) {
@@ -174,16 +196,30 @@ export default function Home() {
       setSubmitError("Memo must be 256 characters or less");
       return;
     }
+    if (
+      !selectedNonprofit.stellarAddress.startsWith("G") ||
+      selectedNonprofit.stellarAddress.length !== 56
+    ) {
+      setSubmitError("Nonprofit Stellar address is invalid");
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const { grantId, txHash } = await recommendGrant(
+        address,
+        selectedFund.address,
+        selectedNonprofit.stellarAddress,
+        grantAmount,
+        grantMemo || `Grant to ${selectedNonprofit.name}`,
+        "XLM"
+      );
 
       setSubmitSuccess(
-        `Grant recommendation of ${grantAmount} XLM to "${selectedNonprofit.name}" submitted!`
+        `Grant #${grantId} recommended to "${selectedNonprofit.name}" (tx ${txHash.slice(0, 8)}…)`
       );
 
       refreshFunds();
@@ -193,7 +229,7 @@ export default function Home() {
         setGrantAmount("");
         setGrantMemo("");
         setSubmitSuccess(null);
-      }, 1500);
+      }, 2000);
     } catch (err: any) {
       setSubmitError(err.message || "Failed to submit grant recommendation");
     } finally {
@@ -397,7 +433,6 @@ export default function Home() {
           {!fundsLoading &&
             !fundsError &&
             funds.map((fund) => {
-              const fundAdvisors = advisorsForFund(fund.id);
               const isOwner = isDonorOfFund(fund.donor);
 
               return (
@@ -423,19 +458,6 @@ export default function Home() {
                     </div>
                     <Status status="verified">Active DAF</Status>
                   </div>
-
-                  {/* Co-advisors indicator */}
-                  {fundAdvisors.length > 1 && (
-                    <div
-                      className="flex items-center gap-sm"
-                      style={{ marginBottom: "var(--space-sm)" }}
-                    >
-                      <Users size={14} className="text-verdigris" />
-                      <span className="text-dim" style={{ fontSize: "0.8rem" }}>
-                        {fundAdvisors.length} co-advisors
-                      </span>
-                    </div>
-                  )}
 
                   {/* Pending grants indicator */}
                   <div
@@ -513,6 +535,10 @@ export default function Home() {
                       className="w-full"
                       style={{ justifyContent: "center" }}
                       onClick={() => {
+                        setSelectedFund({
+                          name: fund.name,
+                          address: fund.id,
+                        });
                         setSelectedNonprofit(MOCK_NONPROFITS[0]);
                         setShowGrantModal(true);
                       }}
@@ -523,7 +549,7 @@ export default function Home() {
                   </div>
 
                   {/* Pending grants button for advisors */}
-                  {isOwner && fundAdvisors.length > 1 && (
+                  {isOwner && (
                     <Button
                       variant="secondary"
                       style={{ width: "100%", marginTop: "var(--space-sm)", justifyContent: "center" }}
@@ -778,9 +804,18 @@ export default function Home() {
                     className="w-full"
                     style={{ justifyContent: "center" }}
                     onClick={() => {
+                      if (!funds.length) {
+                        setSubmitError("Create a DAF fund first, then recommend a grant");
+                        return;
+                      }
+                      setSelectedFund({
+                        name: funds[0].name,
+                        address: funds[0].id,
+                      });
                       setSelectedNonprofit(np);
                       setShowGrantModal(true);
                     }}
+                    disabled={!connected || !funds.length}
                   >
                     <HeartHandshake size={16} />
                     Recommend Grant
@@ -962,6 +997,7 @@ export default function Home() {
           }}
           fundName={selectedFund.name}
           fundAddress={selectedFund.address}
+          onSuccess={() => refreshFunds()}
         />
       )}
 
@@ -975,10 +1011,10 @@ export default function Home() {
           }}
           fundName={selectedFundAdvisors.name}
           fundId={selectedFundAdvisors.address}
-          currentAdvisors={advisorsForFund(selectedFundAdvisors.address)}
           isDonor={isDonorOfFund(
             funds.find((f) => f.id === selectedFundAdvisors.address)?.donor || ""
           )}
+          onSuccess={() => refreshFunds()}
         />
       )}
 
@@ -991,9 +1027,11 @@ export default function Home() {
             setSelectedFundGrants(null);
           }}
           fundName={selectedFundGrants.name}
+          fundAddress={selectedFundGrants.address}
           isAdvisor={isDonorOfFund(
             funds.find((f) => f.id === selectedFundGrants.address)?.donor || ""
           )}
+          onSuccess={() => refreshFunds()}
         />
       )}
     </main>

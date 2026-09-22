@@ -25,6 +25,7 @@ pub struct PendingGrant {
     pub memo: String,
     pub token_address: Address,
     pub approvals: u32,
+    pub approvers: Vec<Address>,
     pub created_at: u64,
 }
 
@@ -46,32 +47,45 @@ const REQUIRED_APPROVALS: Symbol = symbol_short!("REQAPPR");
 const NEXT_GRANT_ID: Symbol = symbol_short!("NEXTGID");
 const NEXT_DEPOSIT_ID: Symbol = symbol_short!("NEXTDEPID");
 const DEPOSITS: Symbol = symbol_short!("DEPOSITS");
+const PAUSED: Symbol = symbol_short!("PAUSED");
 
 #[contract]
 pub struct DafFund;
 
 #[contractimpl]
 impl DafFund {
-    /// Initialize an individual DAF Fund with a primary Donor Advisor and Fund Name
-    /// Sets required approvals threshold (default: 1 for single donor)
+    /// Initialize an individual DAF Fund with a primary Donor Advisor and Fund Name.
+    /// Sets required approvals threshold (default: 1 for single donor).
     pub fn init(env: Env, donor: Address, fund_name: String) {
         if env.storage().instance().has(&DONOR) {
             panic!("Fund already initialized");
         }
+        donor.require_auth();
+
         env.storage().instance().set(&DONOR, &donor);
         env.storage().instance().set(&NAME, &fund_name);
         env.storage().instance().set(&REQUIRED_APPROVALS, &1u32);
         env.storage().instance().set(&NEXT_GRANT_ID, &0u64);
         env.storage().instance().set(&NEXT_DEPOSIT_ID, &0u64);
+        env.storage().instance().set(&PAUSED, &false);
 
-        // Donor is automatically an advisor
         let mut advisors: Vec<Address> = Vec::new(&env);
         advisors.push_back(donor.clone());
         env.storage().instance().set(&ADVISORS, &advisors);
     }
 
-    /// Update the required approvals threshold for multi-sig
-    /// Only the donor can change this
+    /// Pause or unpause fund operations (grants). Only the primary donor can pause.
+    pub fn set_paused(env: Env, paused: bool) {
+        let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
+        donor.require_auth();
+        env.storage().instance().set(&PAUSED, &paused);
+    }
+
+    pub fn is_paused(env: Env) -> bool {
+        env.storage().instance().get(&PAUSED).unwrap_or(false)
+    }
+
+    /// Update the required approvals threshold for multi-sig. Only the donor can change this.
     pub fn set_required_approvals(env: Env, threshold: u32) {
         let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
         donor.require_auth();
@@ -80,11 +94,20 @@ impl DafFund {
             panic!("Threshold must be at least 1");
         }
 
+        let advisors: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&ADVISORS)
+            .unwrap_or_else(|| Vec::new(&env));
+
+        if threshold > advisors.len() {
+            panic!("Threshold cannot exceed advisor count");
+        }
+
         env.storage().instance().set(&REQUIRED_APPROVALS, &threshold);
     }
 
-    /// Add a co-advisor to the fund (multi-sig support)
-    /// Only the donor can add advisors
+    /// Add a co-advisor to the fund (multi-sig support). Only the donor can add advisors.
     pub fn add_advisor(env: Env, advisor: Address) {
         let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
         donor.require_auth();
@@ -99,7 +122,6 @@ impl DafFund {
                 v
             });
 
-        // Check if already an advisor
         for existing in advisors.iter() {
             if existing == advisor {
                 panic!("Address is already an advisor");
@@ -110,11 +132,14 @@ impl DafFund {
         env.storage().instance().set(&ADVISORS, &advisors);
     }
 
-    /// Remove a co-advisor from the fund
-    /// Only the donor can remove advisors
+    /// Remove a co-advisor from the fund. Cannot remove the primary donor.
     pub fn remove_advisor(env: Env, advisor: Address) {
         let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
         donor.require_auth();
+
+        if advisor == donor {
+            panic!("Cannot remove primary donor");
+        }
 
         let advisors: Vec<Address> = env
             .storage()
@@ -127,29 +152,45 @@ impl DafFund {
             });
 
         let mut new_advisors: Vec<Address> = Vec::new(&env);
+        let mut removed = false;
         for existing in advisors.iter() {
             if existing != advisor {
                 new_advisors.push_back(existing);
+            } else {
+                removed = true;
             }
+        }
+
+        if !removed {
+            panic!("Advisor not found");
+        }
+
+        let required: u32 = env
+            .storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32);
+        if required > new_advisors.len() {
+            panic!("Removing advisor would make threshold unreachable");
         }
 
         env.storage().instance().set(&ADVISORS, &new_advisors);
     }
 
-    /// Get all authorized advisors
     pub fn get_advisors(env: Env) -> Vec<Address> {
         env.storage()
             .instance()
             .get(&ADVISORS)
-            .unwrap_or_else(|| Vec::new(env))
+            .unwrap_or_else(|| Vec::new(&env))
     }
 
-    /// Get the required approvals threshold
     pub fn get_required_approvals(env: Env) -> u32 {
-        env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32)
+        env.storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32)
     }
 
-    /// Check if an address is an authorized advisor
     fn is_advisor(env: &Env, addr: &Address) -> bool {
         let advisors: Vec<Address> = env
             .storage()
@@ -165,20 +206,60 @@ impl DafFund {
         false
     }
 
-    /// Deposit assets into the DAF fund
-    /// Transfers tokens from the depositor to the fund contract
+    fn require_not_paused(env: &Env) {
+        let paused: bool = env.storage().instance().get(&PAUSED).unwrap_or(false);
+        if paused {
+            panic!("Fund is paused");
+        }
+    }
+
+    fn has_sufficient_balance(env: &Env, token_address: &Address, required_amount: i128) -> bool {
+        let client = token::Client::new(env, token_address);
+        let contract_address = env.current_contract_address();
+        client.balance(&contract_address) >= required_amount
+    }
+
+    fn already_approved(approvers: &Vec<Address>, caller: &Address) -> bool {
+        for a in approvers.iter() {
+            if a == *caller {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn execute_grant(env: &Env, grant: &PendingGrant) {
+        if !Self::has_sufficient_balance(env, &grant.token_address, grant.amount) {
+            panic!("Insufficient fund balance for grant execution");
+        }
+
+        let client = token::Client::new(env, &grant.token_address);
+        let contract_address = env.current_contract_address();
+        // Contract is the token holder; transfer does not need auth from an external account.
+        client.transfer(&contract_address, &grant.recipient, &grant.amount);
+    }
+
+    /// Deposit assets into the DAF fund. Transfers tokens from the depositor to the fund contract.
     pub fn deposit(env: Env, from: Address, token_address: Address, amount: i128) {
         from.require_auth();
+        Self::require_not_paused(&env);
+
+        if amount <= 0 {
+            panic!("Deposit amount must be greater than zero");
+        }
 
         let client = token::Client::new(&env, &token_address);
         let contract_address = env.current_contract_address();
-
-        // Transfer tokens from depositor to DAF contract
         client.transfer(&from, &contract_address, &amount);
 
-        // Record the deposit
-        let deposit_id: u64 = env.storage().instance().get(&NEXT_DEPOSIT_ID).unwrap_or(0u64);
-        env.storage().instance().set(&NEXT_DEPOSIT_ID, &(deposit_id + 1u64));
+        let deposit_id: u64 = env
+            .storage()
+            .instance()
+            .get(&NEXT_DEPOSIT_ID)
+            .unwrap_or(0u64);
+        env.storage()
+            .instance()
+            .set(&NEXT_DEPOSIT_ID, &(deposit_id + 1u64));
 
         let mut deposits: Vec<DepositRecord> = env
             .storage()
@@ -197,41 +278,80 @@ impl DafFund {
         env.storage().instance().set(&DEPOSITS, &deposits);
     }
 
-    /// Recommend a grant disbursement from the DAF to a verified charity / recipient
-    /// Creates a pending grant requiring multi-sig approval
-    pub fn recommend_grant(env: Env, token_address: Address, recipient: Address, amount: i128, memo: String) {
-        let caller = env.invoker();
+    /// Recommend a grant. Counts as the caller's approval.
+    /// If the threshold is already met (e.g. single-advisor funds), the grant executes immediately.
+    pub fn recommend_grant(
+        env: Env,
+        caller: Address,
+        token_address: Address,
+        recipient: Address,
+        amount: i128,
+        memo: String,
+    ) -> u64 {
+        caller.require_auth();
+        Self::require_not_paused(&env);
+
         if !Self::is_advisor(&env, &caller) {
             panic!("Only authorized advisors can recommend grants");
         }
 
-        // Increment grant ID
-        let grant_id: u64 = env.storage().instance().get(&NEXT_GRANT_ID).unwrap_or(0u64);
-        env.storage().instance().set(&NEXT_GRANT_ID, &(grant_id + 1u64));
+        if amount <= 0 {
+            panic!("Grant amount must be greater than zero");
+        }
 
-        let mut pending: Vec<PendingGrant> = env
+        if recipient == env.current_contract_address() {
+            panic!("Cannot grant to the fund itself");
+        }
+
+        let grant_id: u64 = env
             .storage()
             .instance()
-            .get(&GRANTS)
-            .unwrap_or(Vec::new(&env));
+            .get(&NEXT_GRANT_ID)
+            .unwrap_or(0u64);
+        env.storage()
+            .instance()
+            .set(&NEXT_GRANT_ID, &(grant_id + 1u64));
 
-        pending.push_back(PendingGrant {
+        let mut approvers: Vec<Address> = Vec::new(&env);
+        approvers.push_back(caller.clone());
+
+        let grant = PendingGrant {
             id: grant_id,
             recipient: recipient.clone(),
             amount,
             memo: memo.clone(),
             token_address: token_address.clone(),
             approvals: 1,
+            approvers,
             created_at: env.ledger().timestamp(),
-        });
+        };
 
+        let required: u32 = env
+            .storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32);
+
+        if grant.approvals >= required {
+            Self::execute_grant(&env, &grant);
+        }
+
+        let mut pending: Vec<PendingGrant> = env
+            .storage()
+            .instance()
+            .get(&GRANTS)
+            .unwrap_or(Vec::new(&env));
+        pending.push_back(grant);
         env.storage().instance().set(&GRANTS, &pending);
+
+        grant_id
     }
 
-    /// Approve a pending grant recommendation
-    /// Each advisor can approve a grant; once threshold is reached, it executes
-    pub fn approve_grant(env: Env, grant_id: u64) {
-        let caller = env.invoker();
+    /// Approve a pending grant. Once the threshold is reached, the grant executes.
+    pub fn approve_grant(env: Env, caller: Address, grant_id: u64) {
+        caller.require_auth();
+        Self::require_not_paused(&env);
+
         if !Self::is_advisor(&env, &caller) {
             panic!("Only authorized advisors can approve grants");
         }
@@ -242,25 +362,30 @@ impl DafFund {
             .get(&GRANTS)
             .unwrap_or(Vec::new(&env));
 
-        let required: u32 = env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32);
-        let contract_address = env.current_contract_address();
+        let required: u32 = env
+            .storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32);
 
         for i in 0..pending.len() {
             if pending.get(i).unwrap().id == grant_id {
                 let mut grant = pending.get(i).unwrap();
 
-                // Prevent double-approval
                 if grant.approvals >= required {
                     panic!("Grant already executed or fully approved");
                 }
 
-                grant.approvals += 1;
-                pending.set(i, &grant);
+                if Self::already_approved(&grant.approvers, &caller) {
+                    panic!("Caller already approved this grant");
+                }
 
-                // Execute if threshold reached
+                grant.approvers.push_back(caller.clone());
+                grant.approvals += 1;
+                pending.set(i, grant.clone());
+
                 if grant.approvals >= required {
-                    let client = token::Client::new(&env, &grant.token_address);
-                    client.transfer(&contract_address, &grant.recipient, &grant.amount);
+                    Self::execute_grant(&env, &grant);
                 }
 
                 env.storage().instance().set(&GRANTS, &pending);
@@ -271,7 +396,7 @@ impl DafFund {
         panic!("Grant not found");
     }
 
-    /// Get all pending grants (non-executed)
+    /// Get all pending (not yet fully approved) grants.
     pub fn get_pending_grants(env: Env) -> Vec<PendingGrant> {
         let pending: Vec<PendingGrant> = env
             .storage()
@@ -280,7 +405,11 @@ impl DafFund {
             .unwrap_or(Vec::new(&env));
 
         let mut result: Vec<PendingGrant> = Vec::new(&env);
-        let required: u32 = env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32);
+        let required: u32 = env
+            .storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32);
         for grant in pending.iter() {
             if grant.approvals < required {
                 result.push_back(grant);
@@ -289,7 +418,7 @@ impl DafFund {
         result
     }
 
-    /// Get all grants history (including executed)
+    /// Get full grant history (pending and executed).
     pub fn get_grants(env: Env) -> Vec<GrantRecommendation> {
         let pending: Vec<PendingGrant> = env
             .storage()
@@ -297,7 +426,11 @@ impl DafFund {
             .get(&GRANTS)
             .unwrap_or(Vec::new(&env));
 
-        let required: u32 = env.storage().instance().get(&REQUIRED_APPROVALS).unwrap_or(1u32);
+        let required: u32 = env
+            .storage()
+            .instance()
+            .get(&REQUIRED_APPROVALS)
+            .unwrap_or(1u32);
 
         let mut grants: Vec<GrantRecommendation> = Vec::new(&env);
         for grant in pending.iter() {
@@ -315,19 +448,21 @@ impl DafFund {
         grants
     }
 
-    /// Get deposit history
     pub fn get_deposits(env: Env) -> Vec<DepositRecord> {
-        env.storage().instance().get(&DEPOSITS).unwrap_or(Vec::new(&env))
+        env.storage()
+            .instance()
+            .get(&DEPOSITS)
+            .unwrap_or(Vec::new(&env))
     }
 
-    /// Get DAF donor advisor
     pub fn get_donor(env: Env) -> Address {
         env.storage().instance().get(&DONOR).expect("Not initialized")
     }
 
-    /// Get DAF fund name
     pub fn get_name(env: Env) -> String {
         env.storage().instance().get(&NAME).expect("Not initialized")
     }
 }
 
+#[cfg(test)]
+mod test;

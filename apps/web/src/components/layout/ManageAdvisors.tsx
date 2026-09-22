@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import { Modal, Button, Status } from "@/components/ui";
-import { Loader2, Plus, Trash2, Users, ShieldCheck, Shield } from "lucide-react";
+import { Loader2, Trash2, Users, ShieldCheck } from "lucide-react";
+import { useWallet } from "@/lib/WalletContext";
+import { useFundAdvisors, addAdvisor, removeAdvisor } from "@/lib/hooks";
 
 interface ManageAdvisorsProps {
   isOpen: boolean;
   onClose: () => void;
   fundName: string;
   fundId: string;
-  currentAdvisors: string[];
   isDonor: boolean;
+  onSuccess?: () => void;
 }
 
 export function ManageAdvisors({
@@ -18,9 +20,17 @@ export function ManageAdvisors({
   onClose,
   fundName,
   fundId,
-  currentAdvisors = [],
   isDonor = false,
+  onSuccess,
 }: ManageAdvisorsProps) {
+  const { address, connected } = useWallet();
+  const {
+    data: advisors = [],
+    error: loadError,
+    isLoading,
+    mutate,
+  } = useFundAdvisors(isOpen ? fundId : null);
+
   const [newAdvisorAddress, setNewAdvisorAddress] = useState("");
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,11 +38,14 @@ export function ManageAdvisors({
 
   const handleAddAdvisor = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!connected || !address) {
+      setError("Please connect your wallet first");
+      return;
+    }
     if (!newAdvisorAddress.trim()) return;
 
-    // Basic address validation
-    if (!newAdvisorAddress.startsWith("G") || newAdvisorAddress.length < 50) {
-      setError("Please enter a valid Stellar address starting with G");
+    if (!newAdvisorAddress.startsWith("G") || newAdvisorAddress.length !== 56) {
+      setError("Please enter a valid 56-character Stellar address starting with G");
       return;
     }
 
@@ -41,9 +54,11 @@ export function ManageAdvisors({
     setSuccess(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setSuccess(`Added ${newAdvisorAddress.slice(0, 8)}... as co-advisor`);
+      await addAdvisor(address, fundId, newAdvisorAddress.trim());
+      setSuccess(`Added ${newAdvisorAddress.slice(0, 8)}… as co-advisor`);
       setNewAdvisorAddress("");
+      await mutate();
+      onSuccess?.();
     } catch (err: any) {
       setError(err.message || "Failed to add advisor");
     } finally {
@@ -51,20 +66,29 @@ export function ManageAdvisors({
     }
   };
 
-  const handleRemoveAdvisor = async (address: string) => {
-    setSubmitting(address);
+  const handleRemoveAdvisor = async (advisor: string) => {
+    if (!connected || !address) {
+      setError("Please connect your wallet first");
+      return;
+    }
+
+    setSubmitting(advisor);
     setError(null);
     setSuccess(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      setSuccess(`Removed ${address.slice(0, 8)}... as co-advisor`);
+      await removeAdvisor(address, fundId, advisor);
+      setSuccess(`Removed ${advisor.slice(0, 8)}… as co-advisor`);
+      await mutate();
+      onSuccess?.();
     } catch (err: any) {
       setError(err.message || "Failed to remove advisor");
     } finally {
       setSubmitting(null);
     }
   };
+
+  const primaryDonor = advisors[0];
 
   return (
     <Modal
@@ -78,7 +102,6 @@ export function ManageAdvisors({
       title="Manage Co-Advisors"
       subtitle={`Advisors for: ${fundName}`}
     >
-      {/* Current advisors list */}
       <div style={{ marginBottom: "var(--space-lg)" }}>
         <h4
           style={{
@@ -92,12 +115,18 @@ export function ManageAdvisors({
           }}
         >
           <Users size={14} />
-          {currentAdvisors.length} Co-Advisor
-          {currentAdvisors.length !== 1 ? "s" : ""}
+          {isLoading ? "…" : advisors.length} Co-Advisor
+          {advisors.length !== 1 ? "s" : ""}
         </h4>
 
+        {loadError && (
+          <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+            Failed to load advisors
+          </Status>
+        )}
+
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-xs)" }}>
-          {currentAdvisors.map((advisor) => (
+          {advisors.map((advisor) => (
             <div
               key={advisor}
               className="flex justify-between items-center"
@@ -111,11 +140,12 @@ export function ManageAdvisors({
               <div className="flex items-center gap-sm">
                 <ShieldCheck size={14} className="text-verdigris" />
                 <span style={{ fontSize: "0.9rem", fontFamily: "monospace" }}>
-                  {advisor.slice(0, 8)}...{advisor.slice(-4)}
+                  {advisor.slice(0, 8)}…{advisor.slice(-4)}
+                  {advisor === primaryDonor ? " (donor)" : ""}
                 </span>
               </div>
 
-              {isDonor && advisor !== currentAdvisors[0] && (
+              {isDonor && advisor !== primaryDonor && (
                 <Button
                   variant="secondary"
                   onClick={() => handleRemoveAdvisor(advisor)}
@@ -135,7 +165,6 @@ export function ManageAdvisors({
         </div>
       </div>
 
-      {/* Add advisor form */}
       {isDonor && (
         <form onSubmit={handleAddAdvisor}>
           <div style={{ marginBottom: "var(--space-md)" }}>
@@ -151,7 +180,7 @@ export function ManageAdvisors({
             </label>
             <input
               type="text"
-              placeholder="e.g. GABC1234...XYZ"
+              placeholder="e.g. GABC1234…XYZ"
               value={newAdvisorAddress}
               onChange={(e) => setNewAdvisorAddress(e.target.value)}
               className="input"
@@ -188,7 +217,6 @@ export function ManageAdvisors({
         </form>
       )}
 
-      {/* Non-donor notice */}
       {!isDonor && (
         <p className="text-dim" style={{ fontSize: "0.85rem" }}>
           Only the primary donor can add or remove co-advisors.
@@ -197,4 +225,3 @@ export function ManageAdvisors({
     </Modal>
   );
 }
-

@@ -12,7 +12,7 @@
     "build": "npm run build --workspace=apps/web",
     "start": "npm run start --workspace=apps/web",
     "lint": "npm run lint --workspace=apps/web",
-    "contract:build": "cargo build --manifest-path contracts/Cargo.toml --target wasm32-unknown-unknown --release",
+    "contract:build": "SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 cargo build --manifest-path contracts/Cargo.toml --target wasm32v1-none --release",
     "contract:test": "cargo test --manifest-path contracts/Cargo.toml"
   },
   "keywords": [

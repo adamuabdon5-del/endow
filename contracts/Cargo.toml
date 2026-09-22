@@ -5,6 +5,10 @@ members = [
 ]
 resolver = "2"
 
+# Force ethnum >= 1.5.3 for Rust 1.97+ (TryFromIntError layout change)
+[workspace.dependencies]
+ethnum = "1.5.3"
+
 [profile.release]
 opt-level = "z"
 overflow-checks = true

@@ -1,4 +1,4 @@
-import { SorobanRpc, Horizon, Address } from "@stellar/stellar-sdk";
+import { SorobanRpc, Horizon } from "@stellar/stellar-sdk";
 
 export const STELLAR_NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
 export const STELLAR_RPC_URL =
@@ -9,6 +9,14 @@ export const STELLAR_NETWORK_PASSPHRASE =
 
 export const DAF_FACTORY_CONTRACT_ID =
   process.env.NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID || "";
+
+/** Native XLM Stellar Asset Contract (SAC) on the target network */
+export const NATIVE_TOKEN_CONTRACT_ID =
+  process.env.NEXT_PUBLIC_NATIVE_TOKEN_CONTRACT_ID || "";
+
+/** USDC (or other SEP-41) token contract ID */
+export const USDC_TOKEN_CONTRACT_ID =
+  process.env.NEXT_PUBLIC_USDC_TOKEN_CONTRACT_ID || "";
 
 export const sorobanServer = new SorobanRpc.Server(STELLAR_RPC_URL);
 export const horizonServer = new Horizon.Server(
@@ -25,6 +33,7 @@ export interface DAFund {
   balanceXLM: number;
   balanceUSDC: number;
   createdAt: string;
+  grants?: any[];
 }
 
 /**
@@ -39,13 +48,14 @@ export interface Nonprofit {
   verified501c3: boolean;
 }
 
-// Mock non-profit database for demonstration
+// Mock non-profit database for demonstration.
+// Replace stellarAddress values with real G... addresses before sending grants.
 export const MOCK_NONPROFITS: Nonprofit[] = [
   {
     id: "org-1",
     name: "Stellar Education Foundation",
     category: "Education & Literacy",
-    stellarAddress: "GBSDF1...EDUCATE",
+    stellarAddress: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
     description:
       "Empowering underserved global communities through open blockchain literacy and tech scholarships.",
     verified501c3: true,
@@ -54,7 +64,7 @@ export const MOCK_NONPROFITS: Nonprofit[] = [
     id: "org-2",
     name: "Clean Ocean Action",
     category: "Environment & Wildlife",
-    stellarAddress: "GBSDF2...OCEAN",
+    stellarAddress: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
     description:
       "Removing plastics and protecting coastal ecosystems using transparent, auditable grant tracking.",
     verified501c3: true,
@@ -63,10 +73,9 @@ export const MOCK_NONPROFITS: Nonprofit[] = [
     id: "org-3",
     name: "Global Relief Initiative",
     category: "Humanitarian Aid",
-    stellarAddress: "GBSDF3...RELIEF",
+    stellarAddress: "GDQNY3P67TNH92F5NNWTDUB6CJVV3NGNPAVGIVGYESTLHPQU3AAEG3P6",
     description:
       "Rapid disaster response and medical supplies delivery with instant sub-second payout finality.",
     verified501c3: true,
   },
 ];
-

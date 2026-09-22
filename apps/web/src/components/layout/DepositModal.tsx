@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import { Modal, Button, Status } from "@/components/ui";
-import { Loader2, Send, Copy, ExternalLink } from "lucide-react";
+import { Loader2, Copy, ExternalLink } from "lucide-react";
 import { useWallet } from "@/lib/WalletContext";
 import { shortenAddress } from "@/lib/wallet";
+import { depositToFund } from "@/lib/hooks";
 
 interface DepositModalProps {
   isOpen: boolean;
   onClose: () => void;
   fundName: string;
   fundAddress: string;
+  onSuccess?: () => void;
 }
 
 export function DepositModal({
@@ -18,6 +20,7 @@ export function DepositModal({
   onClose,
   fundName,
   fundAddress,
+  onSuccess,
 }: DepositModalProps) {
   const { address, connected } = useWallet();
   const [asset, setAsset] = useState<"XLM" | "USDC">("XLM");
@@ -27,7 +30,6 @@ export function DepositModal({
   const [success, setSuccess] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
 
-  // Copy fund address to clipboard
   const copyAddress = () => {
     navigator.clipboard.writeText(fundAddress);
   };
@@ -40,7 +42,6 @@ export function DepositModal({
       return;
     }
 
-    // Validation
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) {
       setError("Please enter a valid amount");
@@ -51,20 +52,13 @@ export function DepositModal({
       return;
     }
 
-    // Asset-specific validation
-    if (asset === "XLM") {
-      const minXLM = 0.0000001;
-      if (numAmount < minXLM) {
-        setError(`Minimum XLM deposit is ${minXLM}`);
-        return;
-      }
+    if (asset === "XLM" && numAmount < 0.0000001) {
+      setError("Minimum XLM deposit is 0.0000001");
+      return;
     }
-    if (asset === "USDC") {
-      const minUSDC = 0.01;
-      if (numAmount < minUSDC) {
-        setError(`Minimum USDC deposit is ${minUSDC}`);
-        return;
-      }
+    if (asset === "USDC" && numAmount < 0.01) {
+      setError("Minimum USDC deposit is 0.01");
+      return;
     }
 
     setSubmitting(true);
@@ -73,23 +67,23 @@ export function DepositModal({
     setTxHash(null);
 
     try {
-      // Simulate transaction delay + blockchain confirmation
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      const mockTxHash =
-        "a" + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-
-      setTxHash(mockTxHash);
-      setSuccess(
-        `Successfully deposited ${amount} ${asset} to ${fundName}`
+      const { txHash: hash } = await depositToFund(
+        address,
+        fundAddress,
+        asset,
+        amount
       );
+
+      setTxHash(hash);
+      setSuccess(`Successfully deposited ${amount} ${asset} to ${fundName}`);
+      onSuccess?.();
 
       setTimeout(() => {
         onClose();
         setAmount("");
         setSuccess(null);
         setTxHash(null);
-      }, 2000);
+      }, 2500);
     } catch (err: any) {
       setError(err.message || "Deposit failed");
     } finally {
@@ -111,7 +105,6 @@ export function DepositModal({
       subtitle={`Deposit to: ${fundName}`}
     >
       <form onSubmit={handleSubmit}>
-        {/* Asset selector */}
         <div style={{ marginBottom: "var(--space-md)" }}>
           <label
             style={{
@@ -143,7 +136,6 @@ export function DepositModal({
           </div>
         </div>
 
-        {/* Amount input */}
         <div style={{ marginBottom: "var(--space-lg)" }}>
           <label
             style={{
@@ -172,11 +164,10 @@ export function DepositModal({
           >
             {asset === "USDC"
               ? "USDC on Stellar (SEP-41 token)"
-              : "Native XLM (no asset trustline needed)"}
+              : "Native XLM via Stellar Asset Contract"}
           </p>
         </div>
 
-        {/* Fund address display with copy */}
         <div
           style={{
             background: "var(--bg-main)",
@@ -224,17 +215,13 @@ export function DepositModal({
           </div>
         </div>
 
-        {/* Status messages */}
         {error && (
           <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
             {error}
           </Status>
         )}
         {success && (
-          <Status
-            status="verified"
-            style={{ marginBottom: "var(--space-md)" }}
-          >
+          <Status status="verified" style={{ marginBottom: "var(--space-md)" }}>
             {success}
           </Status>
         )}
@@ -276,7 +263,6 @@ export function DepositModal({
           </div>
         )}
 
-        {/* Actions */}
         <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
           <Button
             type="button"
@@ -301,4 +287,3 @@ export function DepositModal({
     </Modal>
   );
 }
-

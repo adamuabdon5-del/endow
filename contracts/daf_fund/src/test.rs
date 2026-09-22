@@ -1,0 +1,267 @@
+#![cfg(test)]
+
+use super::*;
+use soroban_sdk::{
+    testutils::Address as _,
+    Address, Env, String,
+};
+
+fn setup_fund(env: &Env) -> (Address, Address, DafFundClient<'_>) {
+    let contract_id = env.register(DafFund, ());
+    let client = DafFundClient::new(env, &contract_id);
+    let donor = Address::generate(env);
+    let fund_name = String::from_str(env, "Test Fund");
+
+    env.mock_all_auths();
+    client.init(&donor, &fund_name);
+
+    (contract_id, donor, client)
+}
+
+#[test]
+fn test_init_fund() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    assert_eq!(client.get_donor(), donor);
+    assert_eq!(client.get_name(), String::from_str(&env, "Test Fund"));
+    assert_eq!(client.get_required_approvals(), 1);
+    assert_eq!(client.is_paused(), false);
+}
+
+#[test]
+#[should_panic(expected = "Fund already initialized")]
+fn test_init_only_once() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let fund_name = String::from_str(&env, "Test Fund");
+
+    client.init(&donor, &fund_name);
+}
+
+#[test]
+fn test_get_advisors() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    let advisors = client.get_advisors();
+    assert_eq!(advisors.len(), 1);
+    assert_eq!(advisors.get(0).unwrap(), donor);
+}
+
+#[test]
+fn test_add_advisor() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+
+    let advisors = client.get_advisors();
+    assert_eq!(advisors.len(), 2);
+}
+
+#[test]
+#[should_panic(expected = "Address is already an advisor")]
+fn test_add_advisor_duplicate() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    client.add_advisor(&advisor);
+}
+
+#[test]
+fn test_remove_advisor() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    assert_eq!(client.get_advisors().len(), 2);
+
+    client.remove_advisor(&advisor);
+    assert_eq!(client.get_advisors().len(), 1);
+}
+
+#[test]
+#[should_panic(expected = "Cannot remove primary donor")]
+fn test_remove_primary_donor() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    client.remove_advisor(&donor);
+}
+
+#[test]
+fn test_set_required_approvals() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    assert_eq!(client.get_required_approvals(), 2);
+}
+
+#[test]
+#[should_panic(expected = "Threshold must be at least 1")]
+fn test_set_required_approvals_zero() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+
+    client.set_required_approvals(&0u32);
+}
+
+#[test]
+#[should_panic(expected = "Threshold cannot exceed advisor count")]
+fn test_set_required_approvals_too_high() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+
+    client.set_required_approvals(&2u32);
+}
+
+#[test]
+fn test_recommend_grant_creates_pending_when_multisig() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test grant");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &1000i128, &memo);
+    assert_eq!(grant_id, 0);
+
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending.get(0).unwrap().approvals, 1);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.get(0).unwrap().executed, false);
+}
+
+#[test]
+#[should_panic(expected = "Only authorized advisors can recommend grants")]
+fn test_recommend_grant_non_advisor() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    let non_advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test grant");
+
+    client.recommend_grant(&non_advisor, &token, &recipient, &1000i128, &memo);
+}
+
+#[test]
+#[should_panic(expected = "Grant amount must be greater than zero")]
+fn test_recommend_grant_zero_amount() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test grant");
+
+    // Raise threshold so we don't attempt token transfer on recommend
+    let advisor = Address::generate(&env);
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    client.recommend_grant(&donor, &token, &recipient, &0i128, &memo);
+}
+
+#[test]
+#[should_panic(expected = "Cannot grant to the fund itself")]
+fn test_recommend_grant_to_self() {
+    let env = Env::default();
+    let (contract_id, donor, client) = setup_fund(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test grant");
+
+    let advisor = Address::generate(&env);
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    client.recommend_grant(&donor, &token, &contract_id, &1000i128, &memo);
+}
+
+#[test]
+#[should_panic(expected = "Caller already approved this grant")]
+fn test_approve_grant_double_approval() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test grant");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &500i128, &memo);
+    client.approve_grant(&donor, &grant_id);
+}
+
+#[test]
+fn test_pause() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+
+    client.set_paused(&true);
+    assert_eq!(client.is_paused(), true);
+
+    client.set_paused(&false);
+    assert_eq!(client.is_paused(), false);
+}
+
+#[test]
+#[should_panic(expected = "Fund is paused")]
+fn test_recommend_when_paused() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Test");
+
+    client.set_paused(&true);
+    client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+}
+
+#[test]
+fn test_get_deposits_empty() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    assert_eq!(client.get_deposits().len(), 0);
+}
+
+#[test]
+fn test_get_grants_empty() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    assert_eq!(client.get_grants().len(), 0);
+}
+
+#[test]
+fn test_get_pending_grants_empty() {
+    let env = Env::default();
+    let (_id, _donor, client) = setup_fund(&env);
+    assert_eq!(client.get_pending_grants().len(), 0);
+}
+
+#[test]
+#[should_panic(expected = "Deposit amount must be greater than zero")]
+fn test_deposit_zero_amount() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let token = Address::generate(&env);
+
+    client.deposit(&donor, &token, &0i128);
+}

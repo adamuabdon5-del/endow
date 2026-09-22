@@ -3,73 +3,53 @@
 import React, { useState } from "react";
 import { Modal, Button, Status } from "@/components/ui";
 import { Loader2, ShieldCheck, Send } from "lucide-react";
-
-interface PendingGrant {
-  id: number;
-  recipient: string;
-  amount: string;
-  token: string;
-  memo: string;
-  approvals: number;
-  required: number;
-  createdAt: string;
-}
+import { useWallet } from "@/lib/WalletContext";
+import { usePendingGrants, approveGrant } from "@/lib/hooks";
+import { shortenAddress } from "@/lib/wallet";
 
 interface PendingGrantsProps {
   isOpen: boolean;
   onClose: () => void;
   fundName: string;
+  fundAddress: string;
   isAdvisor: boolean;
+  onSuccess?: () => void;
 }
 
 export function PendingGrants({
   isOpen,
   onClose,
   fundName,
+  fundAddress,
   isAdvisor = false,
+  onSuccess,
 }: PendingGrantsProps) {
+  const { address, connected } = useWallet();
+  const { data, error: loadError, isLoading, mutate } = usePendingGrants(
+    isOpen ? fundAddress : null
+  );
   const [approving, setApproving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Mock pending grants
-  const [pendingGrants, setPendingGrants] = useState<PendingGrant[]>([
-    {
-      id: 1,
-      recipient: "GCLN1...OCEAN",
-      amount: "500",
-      token: "USDC",
-      memo: "Annual clean water initiative support",
-      approvals: 1,
-      required: 2,
-      createdAt: "2026-08-25",
-    },
-    {
-      id: 2,
-      recipient: "GBSDF1...EDUCATE",
-      amount: "1,200",
-      token: "XLM",
-      memo: "Tech scholarship program Q3",
-      approvals: 1,
-      required: 2,
-      createdAt: "2026-08-26",
-    },
-  ]);
+  const pendingGrants = data?.pending ?? [];
+  const required = data?.required ?? 1;
 
   const handleApprove = async (grantId: number) => {
+    if (!connected || !address) {
+      setError("Please connect your wallet first");
+      return;
+    }
+
     setApproving(grantId);
     setError(null);
     setSuccess(null);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      setSuccess(`Grant ${grantId} approved!`);
-
-      setPendingGrants((prev) =>
-        prev.map((g) =>
-          g.id === grantId ? { ...g, approvals: g.approvals + 1 } : g
-        )
-      );
+      const { txHash } = await approveGrant(address, fundAddress, grantId);
+      setSuccess(`Grant ${grantId} approved (tx ${txHash.slice(0, 8)}…)`);
+      await mutate();
+      onSuccess?.();
     } catch (err: any) {
       setError(err.message || "Failed to approve grant");
     } finally {
@@ -77,8 +57,7 @@ export function PendingGrants({
     }
   };
 
-  const isFullyApproved = (grant: PendingGrant) =>
-    grant.approvals >= grant.required;
+  const isFullyApproved = (approvals: number) => approvals >= required;
 
   return (
     <Modal
@@ -92,7 +71,19 @@ export function PendingGrants({
       subtitle={`Awaiting co-signer approval in ${fundName}`}
     >
       <div style={{ marginBottom: "var(--space-lg)" }}>
-        {pendingGrants.length === 0 ? (
+        {isLoading && (
+          <p className="text-muted" style={{ textAlign: "center" }}>
+            <Loader2 size={16} className="animate-spin" /> Loading pending grants…
+          </p>
+        )}
+
+        {loadError && (
+          <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+            Failed to load pending grants
+          </Status>
+        )}
+
+        {!isLoading && pendingGrants.length === 0 ? (
           <p
             className="text-muted"
             style={{ textAlign: "center", padding: "var(--space-xl) 0" }}
@@ -100,125 +91,125 @@ export function PendingGrants({
             No pending grants.
           </p>
         ) : (
-          pendingGrants.map((grant) => (
-            <div
-              key={grant.id}
-              style={{
-                padding: "var(--space-md)",
-                marginBottom: "var(--space-md)",
-                background:
-                  isFullyApproved(grant)
+          pendingGrants.map((grant: any) => {
+            const approvals = Number(grant.approvals ?? 0);
+            const id = Number(grant.id);
+            const fullyApproved = isFullyApproved(approvals);
+
+            return (
+              <div
+                key={id}
+                style={{
+                  padding: "var(--space-md)",
+                  marginBottom: "var(--space-md)",
+                  background: fullyApproved
                     ? "var(--verified-bg)"
                     : "var(--pending-bg)",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid",
-                borderColor: isFullyApproved(grant)
-                  ? "rgba(127, 179, 163, 0.3)"
-                  : "rgba(192, 138, 62, 0.3)",
-              }}
-            >
-              <div
-                className="flex justify-between items-start"
-                style={{ marginBottom: "var(--space-sm)" }}
-              >
-                <div>
-                  <h4
-                    style={{
-                      fontSize: "1rem",
-                      fontWeight: 600,
-                      marginBottom: "var(--space-xs)",
-                    }}
-                  >
-                    Grant #{grant.id}
-                  </h4>
-                  <p className="text-dim" style={{ fontSize: "0.85rem" }}>
-                    Created {grant.createdAt}
-                  </p>
-                </div>
-
-                <Status status={isFullyApproved(grant) ? "verified" : "pending"}>
-                  {isFullyApproved(grant)
-                    ? "Ready to Execute"
-                    : `Approval ${grant.approvals}/${grant.required}`}
-                </Status>
-              </div>
-
-              {/* Grant details */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "var(--space-sm)",
-                  marginBottom: "var(--space-md)",
-                  fontSize: "0.85rem",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid",
+                  borderColor: fullyApproved
+                    ? "rgba(127, 179, 163, 0.3)"
+                    : "rgba(192, 138, 62, 0.3)",
                 }}
               >
-                <div>
-                  <span className="text-muted">Recipient:</span>
-                  <span style={{ color: "var(--text-main)" }}>
-                    {" "}
-                    {grant.recipient}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted">Amount:</span>
-                  <span
-                    className={
-                      grant.token === "XLM" ? "text-brass" : "text-verdigris"
-                    }
-                  >
-                    {" "}
-                    {grant.amount} {grant.token}
-                  </span>
-                </div>
-              </div>
-
-              {/* Memo */}
-              {grant.memo && (
-                <p
-                  className="text-dim"
-                  style={{ fontSize: "0.8rem", marginBottom: "var(--space-md)" }}
+                <div
+                  className="flex justify-between items-start"
+                  style={{ marginBottom: "var(--space-sm)" }}
                 >
-                  {grant.memo}
-                </p>
-              )}
+                  <div>
+                    <h4
+                      style={{
+                        fontSize: "1rem",
+                        fontWeight: 600,
+                        marginBottom: "var(--space-xs)",
+                      }}
+                    >
+                      Grant #{id}
+                    </h4>
+                    <p className="text-dim" style={{ fontSize: "0.85rem" }}>
+                      {grant.created_at
+                        ? new Date(Number(grant.created_at) * 1000).toLocaleDateString()
+                        : "—"}
+                    </p>
+                  </div>
 
-              {/* Action */}
-              {isAdvisor && !isFullyApproved(grant) && (
-                <Button
-                  variant="primary"
-                  style={{ width: "100%", justifyContent: "center" }}
-                  onClick={() => handleApprove(grant.id)}
-                  disabled={approving === grant.id}
-                >
-                  {approving === grant.id ? (
-                    <Loader2 size={16} className="animate-spin" />
-                  ) : (
-                    <ShieldCheck size={16} />
-                  )}
-                  {approving === grant.id ? "Approving..." : "Approve Grant"}
-                </Button>
-              )}
+                  <Status status={fullyApproved ? "verified" : "pending"}>
+                    {fullyApproved
+                      ? "Executed / Ready"
+                      : `Approval ${approvals}/${required}`}
+                  </Status>
+                </div>
 
-              {isFullyApproved(grant) && (
-                <Button
-                  variant="secondary"
+                <div
                   style={{
-                    width: "100%",
-                    color: "var(--verified-text)",
-                    justifyContent: "center",
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "var(--space-sm)",
+                    marginBottom: "var(--space-md)",
+                    fontSize: "0.85rem",
                   }}
                 >
-                  <Send size={16} />
-                  Executing on chain...
-                </Button>
-              )}
-            </div>
-          ))
+                  <div>
+                    <span className="text-muted">Recipient:</span>
+                    <span style={{ color: "var(--text-main)" }}>
+                      {" "}
+                      {shortenAddress(String(grant.recipient || ""), 4)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted">Amount:</span>
+                    <span className="text-brass">
+                      {" "}
+                      {(Number(grant.amount) / 1e7).toLocaleString()} tokens
+                    </span>
+                  </div>
+                </div>
+
+                {grant.memo && (
+                  <p
+                    className="text-dim"
+                    style={{ fontSize: "0.8rem", marginBottom: "var(--space-md)" }}
+                  >
+                    {String(grant.memo)}
+                  </p>
+                )}
+
+                {isAdvisor && !fullyApproved && (
+                  <Button
+                    variant="primary"
+                    style={{ width: "100%", justifyContent: "center" }}
+                    onClick={() => handleApprove(id)}
+                    disabled={approving === id}
+                  >
+                    {approving === id ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <ShieldCheck size={16} />
+                    )}
+                    {approving === id ? "Approving..." : "Approve Grant"}
+                  </Button>
+                )}
+
+                {fullyApproved && (
+                  <Button
+                    variant="secondary"
+                    style={{
+                      width: "100%",
+                      color: "var(--verified-text)",
+                      justifyContent: "center",
+                    }}
+                    disabled
+                  >
+                    <Send size={16} />
+                    Threshold reached
+                  </Button>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
 
-      {/* Status messages */}
       {error && (
         <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
           {error}
@@ -236,4 +227,3 @@ export function PendingGrants({
     </Modal>
   );
 }
-
