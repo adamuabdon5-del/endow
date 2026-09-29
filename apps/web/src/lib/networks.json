@@ -1,5 +1,5 @@
 {
-  "$comment": "EndowStellar network + contract registry. Single source of truth for contract addresses — edit here after deploy instead of env vars. The deploy script (scripts/deploy_contracts.sh) updates this file automatically.",
+  "$comment": "EndowStellar network + contract registry. Single source of truth for contract addresses — edit here after deploy instead of env vars. The deploy scripts (deploy_testnet.sh / deploy_mainnet.sh) update this file automatically. nativeToken = XLM Stellar Asset Contract (SAC) ID, usdcToken = USDC SAC ID.",
   "activeNetwork": "testnet",
   "networks": {
     "testnet": {
