@@ -1,0 +1,201 @@
+"use client";
+
+import React, { useState } from "react";
+import { Modal, Button, Status, Field, useToast } from "@/components/ui";
+import { useWallet } from "@/lib/WalletContext";
+import { recommendGrant } from "@/lib/hooks";
+import { isValidStellarAddress } from "@/lib/contracts";
+import { tokenContractId } from "@/lib/contracts";
+import type { Nonprofit } from "@/lib/stellar";
+import type { DAFund } from "@/lib/stellar";
+
+interface GrantModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  nonprofit: Nonprofit | null;
+  fund: DAFund | null;
+  funds: DAFund[];
+  onFundChange: (fund: DAFund) => void;
+  onSuccess: () => void;
+}
+
+export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChange, onSuccess }: GrantModalProps) {
+  const { connected, address } = useWallet();
+  const toast = useToast();
+  const [amount, setAmount] = useState("");
+  const [memo, setMemo] = useState("");
+  const [asset, setAsset] = useState<"XLM" | "USDC">("XLM");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
+
+  const close = () => {
+    onClose();
+    setError(null);
+    setAmountError(null);
+  };
+
+  const validate = (): boolean => {
+    const num = parseFloat(amount);
+    if (!amount || Number.isNaN(num) || num <= 0) {
+      setAmountError("Enter a valid amount greater than zero");
+      return false;
+    }
+    if (num > 1000000) {
+      setAmountError("Grant amount exceeds maximum (1,000,000)");
+      return false;
+    }
+    if (asset === "XLM" && num < 0.0000001) {
+      setAmountError("Minimum XLM grant is 0.0000001");
+      return false;
+    }
+    if (memo.length > 256) {
+      setError("Memo must be 256 characters or less");
+      return false;
+    }
+    if (nonprofit && !isValidStellarAddress(nonprofit.stellarAddress)) {
+      setError("Nonprofit Stellar address is a placeholder — set a real G... address first");
+      return false;
+    }
+    try {
+      tokenContractId(asset);
+    } catch (e: any) {
+      setError(e.message);
+      return false;
+    }
+    setAmountError(null);
+    return true;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nonprofit || !fund) {
+      setError("Select a fund and recipient first");
+      return;
+    }
+    if (!connected || !address) {
+      setError("Please connect your wallet first");
+      return;
+    }
+    if (!validate()) return;
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { grantId, txHash } = await recommendGrant(
+        address,
+        fund.id,
+        nonprofit.stellarAddress,
+        amount,
+        memo || `Grant to ${nonprofit.name}`,
+        asset
+      );
+      toast.success(`Grant #${grantId} recommended`, `${amount} ${asset} → ${nonprofit.name}`, txHash);
+      setAmount("");
+      setMemo("");
+      onSuccess();
+      close();
+    } catch (err: any) {
+      const msg = err.message || "Failed to submit grant recommendation";
+      setError(msg);
+      toast.error("Grant failed", msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      title="Recommend a Grant"
+      subtitle={nonprofit ? `Recipient: ${nonprofit.name}` : undefined}
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        {funds.length > 1 && (
+          <Field label="Source Fund" htmlFor="grant-fund">
+            <select
+              id="grant-fund"
+              className="input"
+              value={fund?.id ?? ""}
+              onChange={(e) => {
+                const next = funds.find((f) => f.id === e.target.value);
+                if (next) onFundChange(next);
+              }}
+              disabled={submitting}
+            >
+              {funds.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <div style={{ marginBottom: "var(--space-md)" }}>
+          <span style={{ display: "block", fontSize: "0.85rem", fontWeight: 500, color: "var(--text-muted)", marginBottom: "var(--space-sm)" }}>
+            Asset
+          </span>
+          <div className="flex gap-sm" role="group" aria-label="Grant asset">
+            {(["XLM", "USDC"] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => setAsset(a)}
+                className={asset === a ? "btn-primary" : "btn-secondary"}
+                style={{ flex: 1, justifyContent: "center" }}
+                aria-pressed={asset === a}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <Field label={`Grant Amount (${asset})`} htmlFor="grant-amount" error={amountError}>
+          <input
+            id="grant-amount"
+            type="number"
+            placeholder="e.g. 500"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="input"
+            disabled={submitting}
+            min="0.0000001"
+            max="1000000"
+            step="any"
+            required
+            aria-invalid={Boolean(amountError) || undefined}
+          />
+        </Field>
+
+        <Field label="Grant Purpose / Note" htmlFor="grant-memo" hint={`${memo.length}/256 characters`}>
+          <input
+            id="grant-memo"
+            type="text"
+            placeholder="e.g. Annual clean water initiative support"
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            className="input"
+            disabled={submitting}
+            maxLength={256}
+          />
+        </Field>
+
+        {error && (
+          <Status status="error" style={{ marginBottom: "var(--space-md)" }}>
+            {error}
+          </Status>
+        )}
+
+        <div className="flex gap-sm" style={{ justifyContent: "flex-end" }}>
+          <Button type="button" variant="secondary" onClick={close} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" loading={submitting}>
+            {submitting ? "Submitting..." : "Submit Grant Recommendation"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
