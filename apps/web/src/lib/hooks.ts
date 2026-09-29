@@ -2,7 +2,8 @@
 
 import useSWR, { SWRConfiguration, mutate as globalMutate } from "swr";
 import { getContractService, toStroops, tokenContractId } from "@/lib/contracts";
-import { horizonServer, DAFund } from "@/lib/stellar";
+import { DAFund } from "@/lib/stellar";
+import { getHorizonServer, getFactoryContractId } from "@/lib/network";
 import { useWallet } from "@/lib/WalletContext";
 import { signTransaction } from "@/lib/wallet";
 
@@ -75,6 +76,50 @@ export function useFundAdvisors(fundAddress: string | null, config?: SWRConfigur
   );
 }
 
+export function useFundBalances(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `fund-balances-${fundAddress}` : null,
+    () => contractService.getFundBalances(fundAddress!),
+    { refreshInterval: 15000, ...config }
+  );
+}
+
+export function useFundDeposits(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `fund-deposits-${fundAddress}` : null,
+    () => contractService.getDeposits(fundAddress!),
+    { refreshInterval: 15000, ...config }
+  );
+}
+
+/**
+ * Combined fund detail: balances + grants + pending + deposits + advisors.
+ * Single hook for fund cards / detail views so page components stay thin.
+ */
+export function useFundDetails(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `fund-details-${fundAddress}` : null,
+    async () => {
+      const [balances, grants, deposits, advisors, required, paused] = await Promise.all([
+        contractService.getFundBalances(fundAddress!).catch(() => ({ xlm: 0, usdc: 0 })),
+        contractService.getGrants(fundAddress!).catch(() => []),
+        contractService.getDeposits(fundAddress!).catch(() => []),
+        contractService.getAdvisors(fundAddress!).catch(() => []),
+        contractService.getRequiredApprovals(fundAddress!).catch(() => 1),
+        contractService.isPaused(fundAddress!).catch(() => false),
+      ]);
+      return { balances, grants, deposits, advisors, required, paused };
+    },
+    { refreshInterval: 15000, ...config }
+  );
+}
+
 // ============================================================
 // Hooks for Account Balances
 // ============================================================
@@ -85,7 +130,7 @@ export function useXLMBalance(address: string | null, config?: SWRConfiguration)
     async () => {
       if (!address) return "0";
       try {
-        const account = await horizonServer.loadAccount(address);
+        const account = await getHorizonServer().loadAccount(address);
         const balance = account.balances.find((b) => b.asset_type === "native");
         return balance?.balance || "0";
       } catch {
@@ -102,7 +147,7 @@ export function useAccountBalances(address: string | null, config?: SWRConfigura
     async () => {
       if (!address) return [];
       try {
-        const account = await horizonServer.loadAccount(address);
+        const account = await getHorizonServer().loadAccount(address);
         return account.balances;
       } catch {
         return [];
@@ -125,34 +170,38 @@ export function useUserFunds(config?: SWRConfiguration) {
     async () => {
       if (!connected || !address) return [];
 
-      try {
-        const userFunds = await contractService.getFundsByDonor(address);
-
-        const enrichedFunds: DAFund[] = await Promise.all(
-          userFunds.map(async (fund) => {
-            const [donor, name, grants] = await Promise.all([
-              contractService.getDonor(fund.fundAddress).catch(() => fund.donor),
-              contractService.getName(fund.fundAddress).catch(() => fund.fundName),
-              contractService.getGrants(fund.fundAddress).catch(() => []),
-            ]);
-
-            return {
-              id: fund.fundAddress,
-              name,
-              donor,
-              balanceXLM: 0,
-              balanceUSDC: 0,
-              createdAt: new Date().toISOString().split("T")[0],
-              grants,
-            };
-          })
+      if (!getFactoryContractId()) {
+        throw new Error(
+          "Factory contract not configured. Run scripts/deploy_contracts.sh or set contracts.factory in apps/web/src/lib/networks.json."
         );
-
-        return enrichedFunds;
-      } catch (error) {
-        console.error("Failed to fetch user funds:", error);
-        return [];
       }
+
+      const userFunds = await contractService.getFundsByDonor(address);
+
+      const enrichedFunds: DAFund[] = await Promise.all(
+        userFunds.map(async (fund) => {
+          const [donor, name, grants, balances, deposits] = await Promise.all([
+            contractService.getDonor(fund.fundAddress).catch(() => fund.donor),
+            contractService.getName(fund.fundAddress).catch(() => fund.fundName),
+            contractService.getGrants(fund.fundAddress).catch(() => []),
+            contractService.getFundBalances(fund.fundAddress).catch(() => ({ xlm: 0, usdc: 0 })),
+            contractService.getDeposits(fund.fundAddress).catch(() => []),
+          ]);
+
+          return {
+            id: fund.fundAddress,
+            name,
+            donor,
+            balanceXLM: balances.xlm,
+            balanceUSDC: balances.usdc,
+            createdAt: new Date().toISOString().split("T")[0],
+            grants,
+            deposits,
+          };
+        })
+      );
+
+      return enrichedFunds;
     },
     { refreshInterval: 30000, ...config }
   );

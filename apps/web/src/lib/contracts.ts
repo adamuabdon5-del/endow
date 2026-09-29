@@ -11,13 +11,13 @@ import {
   BASE_FEE,
 } from "@stellar/stellar-sdk";
 import {
-  sorobanServer,
-  horizonServer,
-  STELLAR_NETWORK_PASSPHRASE,
-  DAF_FACTORY_CONTRACT_ID,
-  NATIVE_TOKEN_CONTRACT_ID,
-  USDC_TOKEN_CONTRACT_ID,
-} from "./stellar";
+  getSorobanServer,
+  getHorizonServer,
+  getNetworkPassphrase,
+  getFactoryContractId,
+  getNativeTokenContractId,
+  getUsdcTokenContractId,
+} from "./network";
 import { signTransaction as freighterSign } from "./wallet";
 
 export type SignFn = (xdr: string) => Promise<string>;
@@ -49,7 +49,19 @@ function toStringScVal(value: string) {
 }
 
 function toBytesScVal(bytes: Uint8Array) {
-  return xdr.ScVal.scvBytes(Buffer.from(bytes));
+  // Browser-safe: avoid Node Buffer which may be missing in client bundles.
+  // Soroban BytesN<32> args encode as ScVal bytes; salt must be 32 bytes.
+  if (bytes.length !== 32) {
+    throw new Error("Salt must be 32 bytes for create_fund");
+  }
+  try {
+    if (typeof Buffer !== "undefined") {
+      return xdr.ScVal.scvBytes(Buffer.from(bytes));
+    }
+  } catch {
+    // fall through to nativeToScVal
+  }
+  return nativeToScVal(bytes, { type: "bytes" });
 }
 
 /** Convert a human-readable token amount to stroops (7 decimals). */
@@ -58,9 +70,32 @@ export function toStroops(amount: string | number, decimals = 7): bigint {
   if (!raw || Number(raw) <= 0) {
     throw new Error("Amount must be greater than zero");
   }
+  if (!/^\d+(\.\d+)?$/.test(raw)) {
+    throw new Error("Amount must be a positive decimal number");
+  }
   const [whole, frac = ""] = raw.split(".");
+  if (frac.length > decimals) {
+    throw new Error(`Amount exceeds ${decimals} decimal places`);
+  }
   const padded = (frac + "0".repeat(decimals)).slice(0, decimals);
-  return BigInt(whole || "0") * BigInt(10 ** decimals) + BigInt(padded || "0");
+  const base = BigInt(10) ** BigInt(decimals);
+  return BigInt(whole || "0") * base + BigInt(padded || "0");
+}
+
+/** Convert stroops (i128) back to a human-readable number. */
+export function fromStroops(amount: bigint | string | number, decimals = 7): number {
+  return Number(amount) / 10 ** decimals;
+}
+
+/** Validate a Stellar G... address (length + checksum via SDK). */
+export function isValidStellarAddress(address: string): boolean {
+  if (!address || !address.startsWith("G") || address.length !== 56) return false;
+  try {
+    Address.fromString(address);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function randomSalt(): Uint8Array {
@@ -75,19 +110,21 @@ export function randomSalt(): Uint8Array {
 
 export function tokenContractId(asset: "XLM" | "USDC"): string {
   if (asset === "XLM") {
-    if (!NATIVE_TOKEN_CONTRACT_ID) {
+    const id = getNativeTokenContractId();
+    if (!id) {
       throw new Error(
-        "NEXT_PUBLIC_NATIVE_TOKEN_CONTRACT_ID is not set. Deploy/configure the native SAC first."
+        "Native token contract is not set in networks.json. Deploy/configure the native SAC first."
       );
     }
-    return NATIVE_TOKEN_CONTRACT_ID;
+    return id;
   }
-  if (!USDC_TOKEN_CONTRACT_ID) {
+  const id = getUsdcTokenContractId();
+  if (!id) {
     throw new Error(
-      "NEXT_PUBLIC_USDC_TOKEN_CONTRACT_ID is not set. Configure the USDC SAC address."
+      "USDC token contract is not set in networks.json. Configure the USDC SAC address."
     );
   }
-  return USDC_TOKEN_CONTRACT_ID;
+  return id;
 }
 
 function parseFundTuple(raw: unknown): FundRecord {
@@ -110,21 +147,25 @@ function parseFundTuple(raw: unknown): FundRecord {
  * Service for interacting with EndowStellar smart contracts
  */
 export class ContractService {
-  private server: SorobanRpc.Server;
   private factoryId: string;
 
-  constructor(factoryId: string = DAF_FACTORY_CONTRACT_ID) {
-    this.server = sorobanServer;
-    this.factoryId = factoryId;
+  constructor(factoryId?: string) {
+    // Resolved live from networks.json so network switches take effect.
+    this.factoryId = factoryId ?? getFactoryContractId();
+  }
+
+  private get server(): SorobanRpc.Server {
+    return getSorobanServer();
   }
 
   requireFactory(): string {
-    if (!this.factoryId) {
+    const live = this.factoryId || getFactoryContractId();
+    if (!live) {
       throw new Error(
-        "NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID is not set. Deploy the factory first."
+        "Factory contract is not set in networks.json. Deploy the factory first (scripts/deploy_contracts.sh)."
       );
     }
-    return this.factoryId;
+    return live;
   }
 
   // ============================================================
@@ -149,7 +190,7 @@ export class ContractService {
 
     const transaction = new TransactionBuilder(dummyAccount, {
       fee: BASE_FEE,
-      networkPassphrase: STELLAR_NETWORK_PASSPHRASE,
+      networkPassphrase: getNetworkPassphrase(),
     })
       .addOperation(operation)
       .setTimeout(30)
@@ -176,13 +217,13 @@ export class ContractService {
     args: xdr.ScVal[],
     sign: SignFn = freighterSign
   ): Promise<{ txHash: string; result: unknown }> {
-    const accountResponse = await horizonServer.loadAccount(sourceAddress);
+    const accountResponse = await getHorizonServer().loadAccount(sourceAddress);
     const account = new Account(sourceAddress, accountResponse.sequence);
 
     const contract = new Contract(contractId);
     const transaction = new TransactionBuilder(account, {
       fee: BASE_FEE,
-      networkPassphrase: STELLAR_NETWORK_PASSPHRASE,
+      networkPassphrase: getNetworkPassphrase(),
     })
       .addOperation(contract.call(method, ...args))
       .setTimeout(180)
@@ -204,7 +245,7 @@ export class ContractService {
     ).build();
 
     const signedXdr = await sign(prepared.toXDR());
-    const signedTx = new Transaction(signedXdr, STELLAR_NETWORK_PASSPHRASE);
+    const signedTx = new Transaction(signedXdr, getNetworkPassphrase());
 
     const sendResponse = await this.server.sendTransaction(signedTx);
     if (sendResponse.status === "ERROR") {
@@ -368,6 +409,43 @@ export class ContractService {
   async getDeposits(fundAddress: string): Promise<any[]> {
     const result = await this.simulateCall(fundAddress, "get_deposits");
     return (scValToNative(result) as any[]) || [];
+  }
+
+  /**
+   * Read a SEP-41 / SAC token balance for any account (fund contract or wallet).
+   * Returns raw stroops as bigint. Throws if token contract call fails.
+   */
+  async getTokenBalance(tokenAddress: string, accountAddress: string): Promise<bigint> {
+    const result = await this.simulateCall(
+      tokenAddress,
+      "balance",
+      toAddressScVal(accountAddress)
+    );
+    const native = scValToNative(result) as bigint | string | number;
+    try {
+      return BigInt(native as string);
+    } catch {
+      return BigInt(0);
+    }
+  }
+
+  /**
+   * Fetch XLM + USDC balances for a fund contract in one call.
+   * Missing token config yields 0 rather than throwing, so UI can
+   * render partial data with a config warning.
+   */
+  async getFundBalances(fundAddress: string): Promise<{ xlm: number; usdc: number }> {
+    const nativeId = getNativeTokenContractId();
+    const usdcId = getUsdcTokenContractId();
+    const [xlmRaw, usdcRaw] = await Promise.all([
+      nativeId
+        ? this.getTokenBalance(nativeId, fundAddress).catch(() => BigInt(0))
+        : Promise.resolve(BigInt(0)),
+      usdcId
+        ? this.getTokenBalance(usdcId, fundAddress).catch(() => BigInt(0))
+        : Promise.resolve(BigInt(0)),
+    ]);
+    return { xlm: fromStroops(xlmRaw), usdc: fromStroops(usdcRaw) };
   }
 
   async getGrants(fundAddress: string): Promise<any[]> {

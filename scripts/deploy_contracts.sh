@@ -66,5 +66,54 @@ stellar contract invoke \
 
 echo ""
 echo "✨ Deployment complete."
-echo "Set this in apps/web/.env.local:"
-echo "NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID=$FACTORY_ID"
+echo "Writing contract addresses to apps/web/src/lib/networks.json ..."
+
+NETWORKS_JSON="apps/web/src/lib/networks.json"
+DEPLOY_DIR="contracts/deployments"
+mkdir -p "$DEPLOY_DIR"
+ADMIN_ADDRESS="$(stellar keys address "$SOURCE")"
+DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# Persist a full deployment record next to the contracts
+cat > "$DEPLOY_DIR/$NETWORK.json" <<EOF
+{
+  "network": "$NETWORK",
+  "factory": "$FACTORY_ID",
+  "fundWasmHash": "$FUND_WASM_HASH",
+  "admin": "$ADMIN_ADDRESS",
+  "deployedAt": "$DEPLOYED_AT"
+}
+EOF
+echo "Wrote $DEPLOY_DIR/$NETWORK.json"
+
+# Update the frontend registry (single source of truth for contract IDs)
+if command -v python3 >/dev/null 2>&1; then
+  FACTORY_ID="$FACTORY_ID" NETWORK="$NETWORK" NETWORKS_JSON="$NETWORKS_JSON" python3 - <<'PYEOF'
+import json, os, sys
+
+path = os.environ["NETWORKS_JSON"]
+network = os.environ["NETWORK"]
+factory = os.environ["FACTORY_ID"]
+
+with open(path) as f:
+    data = json.load(f)
+
+if network not in data.get("networks", {}):
+    print(f"Error: network '{network}' not found in {path}", file=sys.stderr)
+    sys.exit(1)
+
+data["networks"][network]["contracts"]["factory"] = factory
+data["activeNetwork"] = network
+
+with open(path, "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+
+print(f"Updated {path}: networks.{network}.contracts.factory = {factory}")
+PYEOF
+else
+  echo "Warning: python3 not found — could not update $NETWORKS_JSON automatically."
+  echo "Set networks.$NETWORK.contracts.factory = $FACTORY_ID manually."
+fi
+
+echo "Factory contract ID: $FACTORY_ID"

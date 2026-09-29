@@ -1,27 +1,49 @@
-import { SorobanRpc, Horizon } from "@stellar/stellar-sdk";
+/**
+ * Backwards-compatible re-exports over the JSON network registry.
+ *
+ * Contract addresses now live in `networks.json` (see `./network.ts`).
+ * These getters/proxies stay live across network switches — prefer the
+ * `get*` functions from `./network` in new code over the const snapshots.
+ */
+import {
+  getActiveNetworkName,
+  getFactoryContractId,
+  getHorizonServer,
+  getHorizonUrl,
+  getNativeTokenContractId,
+  getNetworkPassphrase,
+  getRpcUrl,
+  getSorobanServer,
+  getUsdcTokenContractId,
+} from "./network";
 
-export const STELLAR_NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
-export const STELLAR_RPC_URL =
-  process.env.NEXT_PUBLIC_STELLAR_RPC_URL || "https://soroban-testnet.stellar.org:443";
-export const STELLAR_NETWORK_PASSPHRASE =
-  process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE ||
-  "Test SDF Network ; September 2015";
+export const STELLAR_NETWORK: string = getActiveNetworkName();
+export const STELLAR_RPC_URL: string = getRpcUrl();
+export const STELLAR_NETWORK_PASSPHRASE: string = getNetworkPassphrase();
 
-export const DAF_FACTORY_CONTRACT_ID =
-  process.env.NEXT_PUBLIC_DAF_FACTORY_CONTRACT_ID || "";
+export const DAF_FACTORY_CONTRACT_ID: string = getFactoryContractId();
 
 /** Native XLM Stellar Asset Contract (SAC) on the target network */
-export const NATIVE_TOKEN_CONTRACT_ID =
-  process.env.NEXT_PUBLIC_NATIVE_TOKEN_CONTRACT_ID || "";
+export const NATIVE_TOKEN_CONTRACT_ID: string = getNativeTokenContractId();
 
 /** USDC (or other SEP-41) token contract ID */
-export const USDC_TOKEN_CONTRACT_ID =
-  process.env.NEXT_PUBLIC_USDC_TOKEN_CONTRACT_ID || "";
+export const USDC_TOKEN_CONTRACT_ID: string = getUsdcTokenContractId();
 
-export const sorobanServer = new SorobanRpc.Server(STELLAR_RPC_URL);
-export const horizonServer = new Horizon.Server(
-  "https://horizon-testnet.stellar.org"
-);
+export const HORIZON_URL: string = getHorizonUrl();
+
+export const sorobanServer = getSorobanServer();
+export const horizonServer = getHorizonServer();
+
+export {
+  getActiveNetworkName,
+  getFactoryContractId,
+  getHorizonServer,
+  getNativeTokenContractId,
+  getNetworkPassphrase,
+  getRpcUrl,
+  getSorobanServer,
+  getUsdcTokenContractId,
+} from "./network";
 
 /**
  * Interface representing a Donor-Advised Fund
@@ -34,6 +56,7 @@ export interface DAFund {
   balanceUSDC: number;
   createdAt: string;
   grants?: any[];
+  deposits?: any[];
 }
 
 /**

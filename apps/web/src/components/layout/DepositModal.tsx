@@ -6,6 +6,7 @@ import { Loader2, Copy, ExternalLink } from "lucide-react";
 import { useWallet } from "@/lib/WalletContext";
 import { shortenAddress } from "@/lib/wallet";
 import { depositToFund } from "@/lib/hooks";
+import { getExplorerBase } from "@/lib/network";
 
 interface DepositModalProps {
   isOpen: boolean;
@@ -246,7 +247,7 @@ export function DepositModal({
               {txHash}
             </code>
             <a
-              href={`https://stellar.expert/explorer/testnet/tx/${txHash}`}
+              href={`${getExplorerBase()}/tx/${txHash}`}
               target="_blank"
               rel="noopener noreferrer"
               style={{

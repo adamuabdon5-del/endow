@@ -1,0 +1,42 @@
+{
+  "$comment": "EndowStellar network + contract registry. Single source of truth for contract addresses — edit here after deploy instead of env vars. The deploy script (scripts/deploy_contracts.sh) updates this file automatically.",
+  "activeNetwork": "testnet",
+  "networks": {
+    "testnet": {
+      "label": "Testnet",
+      "rpcUrl": "https://soroban-testnet.stellar.org:443",
+      "horizonUrl": "https://horizon-testnet.stellar.org",
+      "passphrase": "Test SDF Network ; September 2015",
+      "explorerBase": "https://stellar.expert/explorer/testnet",
+      "contracts": {
+        "factory": "",
+        "nativeToken": "",
+        "usdcToken": ""
+      }
+    },
+    "mainnet": {
+      "label": "Mainnet",
+      "rpcUrl": "https://soroban.stellar.org:443",
+      "horizonUrl": "https://horizon.stellar.org",
+      "passphrase": "Public Global Stellar Network ; September 2015",
+      "explorerBase": "https://stellar.expert/explorer/public",
+      "contracts": {
+        "factory": "",
+        "nativeToken": "",
+        "usdcToken": ""
+      }
+    },
+    "local": {
+      "label": "Local",
+      "rpcUrl": "http://127.0.0.1:8000/soroban/rpc",
+      "horizonUrl": "http://127.0.0.1:8000",
+      "passphrase": "Standalone Network ; February 2017",
+      "explorerBase": "",
+      "contracts": {
+        "factory": "",
+        "nativeToken": "",
+        "usdcToken": ""
+      }
+    }
+  }
+}
