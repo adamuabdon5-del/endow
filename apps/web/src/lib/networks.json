@@ -9,8 +9,8 @@
       "passphrase": "Test SDF Network ; September 2015",
       "explorerBase": "https://stellar.expert/explorer/testnet",
       "contracts": {
-        "factory": "",
-        "nativeToken": "",
+        "factory": "CBFG2V3M2LKX6ZOFPYKFOGFAODO4QMZ3RO6YE335GIQET4OOOHRMLFLB",
+        "nativeToken": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
         "usdcToken": ""
       }
     },

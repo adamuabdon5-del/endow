@@ -1,0 +1,9 @@
+{
+  "network": "testnet",
+  "factory": "CBFG2V3M2LKX6ZOFPYKFOGFAODO4QMZ3RO6YE335GIQET4OOOHRMLFLB",
+  "fundWasmHash": "460ed87209405dd1d2ff0e0131a24e964dcd3cae5f08d6d699740790397b193f",
+  "admin": "GBWVMG6RAF74V2HFEXZQ6GQDQMT46CJLHESPJJGR4H53TVG3TYXAAS5F",
+  "nativeToken": "",
+  "usdcToken": "",
+  "deployedAt": "2026-10-22T16:00:47Z"
+}
