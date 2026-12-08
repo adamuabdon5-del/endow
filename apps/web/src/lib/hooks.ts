@@ -277,7 +277,7 @@ export async function recommendGrant(
   const contractService = getContractService();
   const tokenAddress = tokenContractId(asset);
   const amountStroops = toStroops(amount);
-  return contractService.recommendGrant(
+  const result = await contractService.recommendGrant(
     callerAddress,
     fundAddress,
     tokenAddress,
@@ -286,6 +286,7 @@ export async function recommendGrant(
     memo,
     signTransaction
   );
+  return result;
 }
 
 export async function approveGrant(
