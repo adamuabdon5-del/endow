@@ -66,6 +66,14 @@ export function usePendingGrants(fundAddress: string | null, config?: SWRConfigu
   );
 }
 
+export function isFundAdvisor(
+  walletAddress: string | null | undefined,
+  advisors?: string[],
+  donor?: string
+): boolean {
+  return false;
+}
+
 export function useFundAdvisors(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
