@@ -51,6 +51,10 @@ export function PendingGrants({
     const targetApprovers: string[] = Array.isArray(targetGrant?.approvers)
       ? targetGrant.approvers.map(String)
       : [];
+    if (targetApprovers.includes(address)) {
+      setError("You have already approved this grant");
+      return;
+    }
 
     setApproving(grantId);
     setError(null);
