@@ -201,3 +201,27 @@ fn test_set_wasm_hash_emits_event() {
 
     assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
 }
+
+#[test]
+fn test_register_multiple_funds_emits_events() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let donor = Address::generate(&env);
+
+    for i in 0..3 {
+        let fund_address = Address::generate(&env);
+        let fund_name = String::from_str(&env, "Multi DAF");
+        client.register_fund(&donor, &fund_address, &fund_name);
+    }
+
+    let reg_events = events_with_topic(&env, symbol_short!("FUNDREG"));
+    assert_eq!(reg_events.len(), 3);
+
+    for event in reg_events.iter() {
+        assert_eq!(event.topics.get(1).unwrap(), donor.into_val(&env));
+        assert_eq!(
+            event.data,
+            String::from_str(&env, "Multi DAF").into_val(&env)
+        );
+    }
+}
