@@ -87,6 +87,7 @@ impl DafFund {
         let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
         donor.require_auth();
         env.storage().instance().set(&PAUSED, &paused);
+        env.events().publish((symbol_short!("PAUSEUPD"),), (paused,));
     }
 
     pub fn is_paused(env: Env) -> bool {
