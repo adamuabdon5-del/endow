@@ -72,6 +72,7 @@ export function isFundAdvisor(
   donor?: string
 ): boolean {
   if (!walletAddress) return false;
+  if (donor && donor === walletAddress) return true;
   return false;
 }
 
