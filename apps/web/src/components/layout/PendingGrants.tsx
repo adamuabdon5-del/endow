@@ -235,6 +235,7 @@ export function PendingGrants({
                     }}
                     disabled
                   >
+                    <CheckCircle2 size={16} aria-hidden="true" />
                     Already approved by you
                   </Button>
                 )}
