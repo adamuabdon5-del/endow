@@ -286,6 +286,9 @@ export async function recommendGrant(
     memo,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`pending-grants-${fundAddress}`),
+  ]);
   return result;
 }
 
