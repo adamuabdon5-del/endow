@@ -86,6 +86,26 @@ export function useFundAdvisors(fundAddress: string | null, config?: SWRConfigur
   );
 }
 
+/**
+ * Fund governance settings: multi-sig approval threshold + paused state.
+ * Used by the Fund Settings UI so the donor can view/adjust them.
+ */
+export function useFundSettings(fundAddress: string | null, config?: SWRConfiguration) {
+  const contractService = getContractService();
+
+  return useSWR(
+    fundAddress ? `fund-settings-${fundAddress}` : null,
+    async () => {
+      const [requiredApprovals, paused] = await Promise.all([
+        contractService.getRequiredApprovals(fundAddress!),
+        contractService.isPaused(fundAddress!),
+      ]);
+      return { requiredApprovals, paused };
+    },
+    { refreshInterval: 30000, ...config }
+  );
+}
+
 export function useFundBalances(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
@@ -353,6 +373,54 @@ export async function removeAdvisor(
   );
   await Promise.all([
     globalMutate(`fund-advisors-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
+}
+
+/**
+ * Update the fund's multi-sig approval threshold (set_required_approvals).
+ * Caller must be the fund's primary donor. Threshold is validated
+ * client-side to sit within 1..advisors.length before signing.
+ */
+export async function setRequiredApprovals(
+  callerAddress: string,
+  fundAddress: string,
+  threshold: number
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  const result = await contractService.setRequiredApprovals(
+    callerAddress,
+    fundAddress,
+    threshold,
+    signTransaction
+  );
+  await Promise.all([
+    globalMutate(`fund-settings-${fundAddress}`),
+    globalMutate(`pending-grants-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
+}
+
+/**
+ * Pause or unpause a fund (set_paused). Caller must be the fund's
+ * primary donor. While paused, grant recommendations are blocked.
+ */
+export async function setPaused(
+  callerAddress: string,
+  fundAddress: string,
+  paused: boolean
+): Promise<{ txHash: string }> {
+  const contractService = getContractService();
+  const result = await contractService.setPaused(
+    callerAddress,
+    fundAddress,
+    paused,
+    signTransaction
+  );
+  await Promise.all([
+    globalMutate(`fund-settings-${fundAddress}`),
     globalMutate(`fund-details-${fundAddress}`),
   ]);
   return result;
