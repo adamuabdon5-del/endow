@@ -4,6 +4,7 @@ import React from "react";
 import { HeartHandshake, Users, Clock } from "lucide-react";
 import { Button, Card, Status } from "@/components/ui";
 import { useFundDetails, isFundAdvisor } from "@/lib/hooks";
+import { useWallet } from "@/lib/WalletContext";
 import { shortenAddress } from "@/lib/wallet";
 import type { DAFund } from "@/lib/stellar";
 
