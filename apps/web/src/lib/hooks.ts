@@ -2,7 +2,7 @@
 
 import useSWR, { SWRConfiguration, mutate as globalMutate } from "swr";
 import { getContractService, toStroops, tokenContractId } from "@/lib/contracts";
-import { DAFund } from "@/lib/stellar";
+import { DAFund, FundRole } from "@/lib/stellar";
 import { getHorizonServer, getFactoryContractId } from "@/lib/network";
 import { useWallet } from "@/lib/WalletContext";
 import { signTransaction } from "@/lib/wallet";
@@ -212,11 +212,19 @@ export function useUserFunds(config?: SWRConfiguration) {
             contractService.getDeposits(fund.fundAddress).catch(() => []),
           ]);
 
+          // Annotate the connected wallet's role on this fund so the UI can
+          // distinguish primary-donor funds from funds where the wallet was
+          // added as a co-advisor by someone else.
+          const resolvedDonor = donor || fund.donor;
+          const userRole: FundRole =
+            resolvedDonor === address ? "Primary Donor" : "Co-Advisor";
+
           return {
             id: fund.fundAddress,
             name,
-            donor,
+            donor: resolvedDonor,
             advisors,
+            userRole,
             balanceXLM: balances.xlm,
             balanceUSDC: balances.usdc,
             createdAt: new Date().toISOString().split("T")[0],
