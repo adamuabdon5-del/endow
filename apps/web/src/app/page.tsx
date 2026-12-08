@@ -48,6 +48,11 @@ export default function Home() {
   const isDonorOfFund = (fundDonor: string): boolean =>
     Boolean(connected && address && fundDonor === address);
 
+  const isAdvisorOfFund = (fund: DAFund): boolean => {
+    if (!connected || !address) return false;
+    return isDonorOfFund(fund.donor);
+  };
+
   const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
     setVerifyingNonprofit(nonprofit.id);
     try {
