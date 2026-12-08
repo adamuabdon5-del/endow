@@ -425,8 +425,26 @@ impl DafFund {
                 grant.approvals += 1;
                 pending.set(i, grant.clone());
 
+                env.events().publish(
+                    (
+                        symbol_short!("GRNTAPPR"),
+                        grant_id,
+                        caller,
+                    ),
+                    (grant.approvals, required,),
+                );
+
                 if grant.approvals >= required {
                     Self::execute_grant(&env, &grant);
+                    env.events().publish(
+                        (
+                            symbol_short!("GRNTEXEC"),
+                            grant.id,
+                            grant.recipient,
+                            grant.token_address,
+                        ),
+                        (grant.amount,),
+                    );
                 }
 
                 env.storage().instance().set(&GRANTS, &pending);
