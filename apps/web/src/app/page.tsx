@@ -54,7 +54,7 @@ export default function Home() {
       selectedFund?.id === fund.id && selectedFundAdvisors !== undefined
         ? selectedFundAdvisors
         : fund.advisors;
-    return isDonorOfFund(fund.donor);
+    return isFundAdvisor(address, advisors, fund.donor);
   };
 
   const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
