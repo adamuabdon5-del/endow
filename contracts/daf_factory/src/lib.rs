@@ -20,6 +20,10 @@ impl DafFactory {
         }
         admin.require_auth();
         env.storage().instance().set(&ADMIN, &admin);
+        env.events().publish(
+            (symbol_short!("INIT"),),
+            (admin,),
+        );
     }
 
     /// Set the WASM hash used when creating new DAF fund instances. Admin only.
