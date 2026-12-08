@@ -188,7 +188,7 @@ export default function Home() {
           onClose={() => setShowPendingGrants(false)}
           fundName={selectedFund.name}
           fundAddress={selectedFund.id}
-          isAdvisor={isDonorOfFund(selectedFund.donor)}
+          isAdvisor={isAdvisorOfFund(selectedFund)}
           onSuccess={() => refreshFunds()}
         />
       )}
