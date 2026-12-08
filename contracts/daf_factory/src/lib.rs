@@ -68,7 +68,16 @@ impl DafFactory {
         ];
         let _: () = env.invoke_contract(&fund_address, &symbol_short!("init"), init_args);
 
-        Self::register_fund_internal(&env, donor, fund_address.clone(), fund_name);
+        Self::register_fund_internal(&env, donor.clone(), fund_address.clone(), fund_name.clone());
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDCR8"),
+                donor,
+                fund_address,
+            ),
+            (fund_name,),
+        );
         fund_address
     }
 
