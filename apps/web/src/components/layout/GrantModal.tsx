@@ -9,6 +9,8 @@ import { tokenContractId } from "@/lib/contracts";
 import { MOCK_NONPROFITS } from "@/lib/stellar";
 import type { Nonprofit, DAFund } from "@/lib/stellar";
 
+type RecipientMode = "directory" | "custom";
+
 interface GrantModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -31,7 +33,9 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
   const [amountError, setAmountError] = useState<string | null>(null);
 
   // Recipient selection state
+  const [recipientMode, setRecipientMode] = useState<RecipientMode>("directory");
   const [selectedRecipient, setSelectedRecipient] = useState<Nonprofit | null>(null);
+  const [customAddress, setCustomAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
 
   // Reset / prefill the recipient whenever the modal (re)opens so that
@@ -39,12 +43,39 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
   // NonprofitsSection prefills the chosen nonprofit.
   useEffect(() => {
     if (isOpen) {
+      setRecipientMode("directory");
       setSelectedRecipient(nonprofit ?? null);
+      setCustomAddress("");
       setAddressError(null);
     }
   }, [isOpen, nonprofit]);
 
   const effectiveRecipient = selectedRecipient ?? nonprofit ?? null;
+
+  const resolveRecipient = (): { address: string; name: string } | null => {
+    if (recipientMode === "custom") {
+      if (!customAddress.trim()) {
+        setAddressError("Enter a Stellar recipient address (starts with G)");
+        return null;
+      }
+      if (!isValidStellarAddress(customAddress.trim())) {
+        setAddressError("Invalid Stellar address — must be a valid 56-character G... key with checksum");
+        return null;
+      }
+      setAddressError(null);
+      return { address: customAddress.trim(), name: customAddress.trim() };
+    }
+    if (!selectedRecipient) {
+      setAddressError("Select a nonprofit recipient or switch to a custom address");
+      return null;
+    }
+    if (!isValidStellarAddress(selectedRecipient.stellarAddress)) {
+      setAddressError("Nonprofit Stellar address is a placeholder — set a real G... address first");
+      return null;
+    }
+    setAddressError(null);
+    return { address: selectedRecipient.stellarAddress, name: selectedRecipient.name };
+  };
 
   const close = () => {
     onClose();
@@ -150,24 +181,68 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
         )}
 
         <Field label="Recipient" htmlFor="grant-recipient" error={addressError}>
-          <select
-            id="grant-recipient"
-            className="input"
-            value={selectedRecipient?.id ?? nonprofit?.id ?? ""}
-            onChange={(e) => {
-              const np = MOCK_NONPROFITS.find((n) => n.id === e.target.value) ?? null;
-              setSelectedRecipient(np);
-              setAddressError(null);
-            }}
-            disabled={submitting}
-          >
-            <option value="">— Select a nonprofit —</option>
-            {MOCK_NONPROFITS.map((np) => (
-              <option key={np.id} value={np.id}>
-                {np.name}{np.verified501c3 ? " ✓" : ""}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-sm" role="group" aria-label="Recipient type" style={{ marginBottom: "var(--space-sm)" }}>
+            <button
+              type="button"
+              onClick={() => { setRecipientMode("directory"); setAddressError(null); }}
+              className={recipientMode === "directory" ? "btn-primary" : "btn-secondary"}
+              style={{ flex: 1, justifyContent: "center" }}
+              aria-pressed={recipientMode === "directory"}
+              disabled={submitting}
+            >
+              Nonprofit Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => { setRecipientMode("custom"); setAddressError(null); }}
+              className={recipientMode === "custom" ? "btn-primary" : "btn-secondary"}
+              style={{ flex: 1, justifyContent: "center" }}
+              aria-pressed={recipientMode === "custom"}
+              disabled={submitting}
+            >
+              Custom Address
+            </button>
+          </div>
+
+          {recipientMode === "directory" ? (
+            <select
+              id="grant-recipient"
+              className="input"
+              value={selectedRecipient?.id ?? nonprofit?.id ?? ""}
+              onChange={(e) => {
+                const np = MOCK_NONPROFITS.find((n) => n.id === e.target.value) ?? null;
+                setSelectedRecipient(np);
+                setAddressError(null);
+              }}
+              disabled={submitting}
+            >
+              <option value="">— Select a nonprofit —</option>
+              {MOCK_NONPROFITS.map((np) => (
+                <option key={np.id} value={np.id}>
+                  {np.name}{np.verified501c3 ? " ✓" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id="grant-recipient"
+              type="text"
+              placeholder="GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+              value={customAddress}
+              onChange={(e) => { setCustomAddress(e.target.value.trim()); setAddressError(null); }}
+              className="input"
+              disabled={submitting}
+              maxLength={56}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={Boolean(addressError) || undefined}
+            />
+          )}
+          {recipientMode === "custom" && (
+            <span style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "var(--space-xs)" }}>
+              Enter a valid 56-character Stellar public key starting with G
+            </span>
+          )}
         </Field>
 
         <div style={{ marginBottom: "var(--space-md)" }}>
