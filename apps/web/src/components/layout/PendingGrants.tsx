@@ -110,6 +110,9 @@ export function PendingGrants({
             const approvals = Number(grant.approvals ?? 0);
             const id = Number(grant.id);
             const fullyApproved = isFullyApproved(approvals);
+            const approvers: string[] = Array.isArray(grant.approvers)
+              ? grant.approvers.map(String)
+              : [];
 
             return (
               <div
