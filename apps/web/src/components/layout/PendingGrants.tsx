@@ -28,6 +28,7 @@ export function PendingGrants({
   const { data, error: loadError, isLoading, mutate } = usePendingGrants(
     isOpen ? fundAddress : null
   );
+  const { data: advisors } = useFundAdvisors(isOpen ? fundAddress : null);
   const [approving, setApproving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
