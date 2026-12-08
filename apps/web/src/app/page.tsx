@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui";
 import { useWallet } from "@/lib/WalletContext";
 import { Nonprofit } from "@/lib/stellar";
 import { verifyNonprofit } from "@/lib/verification";
-import { useUserFunds } from "@/lib/hooks";
+import { useUserFunds, useFundAdvisors, isFundAdvisor } from "@/lib/hooks";
 import { getContractConfig } from "@/lib/config";
 import type { NonprofitVerification } from "@/lib/verification";
 import type { DAFund } from "@/lib/stellar";
