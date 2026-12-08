@@ -73,7 +73,7 @@ export function isFundAdvisor(
 ): boolean {
   if (!walletAddress) return false;
   if (donor && donor === walletAddress) return true;
-  return false;
+  return Array.isArray(advisors) && advisors.includes(walletAddress);
 }
 
 export function useFundAdvisors(fundAddress: string | null, config?: SWRConfiguration) {
