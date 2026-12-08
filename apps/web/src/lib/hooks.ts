@@ -194,7 +194,9 @@ export function useUserFunds(config?: SWRConfiguration) {
             const advisors = await contractService
               .getAdvisors(fund.fundAddress)
               .catch(() => (fund.donor === address ? [fund.donor] : []));
-            if (fund.donor !== address) return null;
+            if (!isFundAdvisor(address, advisors, fund.donor)) {
+              return null;
+            }
             return { fund, advisors };
           })
         )
