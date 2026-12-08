@@ -193,6 +193,15 @@ export function PendingGrants({
                   </p>
                 )}
 
+                {approvers.length > 0 && (
+                  <p
+                    className="text-dim"
+                    style={{ fontSize: "0.75rem", marginBottom: "var(--space-md)" }}
+                  >
+                    Approved by: {approvers.length}
+                  </p>
+                )}
+
                 {authorizedAdvisor && !fullyApproved && !hasApproved && (
                   <Button
                     variant="primary"
