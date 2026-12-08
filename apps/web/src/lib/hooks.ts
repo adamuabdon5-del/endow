@@ -186,7 +186,8 @@ export function useUserFunds(config?: SWRConfiguration) {
         );
       }
 
-      const userFunds = await contractService.getFundsByDonor(address);
+      const allFunds = await contractService.getAllFunds();
+      const userFunds = allFunds.filter((fund) => fund.donor === address);
 
       const enrichedFunds: DAFund[] = await Promise.all(
         userFunds.map(async (fund) => {
