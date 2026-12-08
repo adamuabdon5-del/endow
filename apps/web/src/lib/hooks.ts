@@ -288,6 +288,7 @@ export async function recommendGrant(
   );
   await Promise.all([
     globalMutate(`pending-grants-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
   ]);
   return result;
 }
