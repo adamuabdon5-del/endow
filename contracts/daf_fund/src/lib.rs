@@ -138,8 +138,9 @@ impl DafFund {
             }
         }
 
-        advisors.push_back(advisor);
+        advisors.push_back(advisor.clone());
         env.storage().instance().set(&ADVISORS, &advisors);
+        env.events().publish((symbol_short!("ADVADD"),), (advisor,));
     }
 
     /// Remove a co-advisor from the fund. Cannot remove the primary donor.
