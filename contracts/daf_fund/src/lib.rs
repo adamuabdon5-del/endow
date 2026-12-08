@@ -72,6 +72,14 @@ impl DafFund {
         let mut advisors: Vec<Address> = Vec::new(&env);
         advisors.push_back(donor.clone());
         env.storage().instance().set(&ADVISORS, &advisors);
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDINIT"),
+                donor,
+            ),
+            (fund_name,),
+        );
     }
 
     /// Pause or unpause fund operations (grants). Only the primary donor can pause.
