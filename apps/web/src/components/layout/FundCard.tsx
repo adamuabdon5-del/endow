@@ -22,6 +22,9 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
   const { data: details } = useFundDetails(fund.id);
 
   const advisors = details?.advisors ?? fund.advisors;
+  const isAdvisor = Boolean(
+    connected && (isOwner || isFundAdvisor(address, advisors, fund.donor))
+  );
 
   const xlm = details?.balances.xlm ?? fund.balanceXLM;
   const usdc = details?.balances.usdc ?? fund.balanceUSDC;
