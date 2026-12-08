@@ -180,3 +180,24 @@ fn test_register_fund_emits_event() {
     assert_eq!(event.topics.get(2).unwrap(), fund_address.into_val(&env));
     assert_eq!(event.data, fund_name.into_val(&env));
 }
+
+#[test]
+fn test_set_wasm_hash_emits_event() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+
+    let wasm_hash = soroban_sdk::BytesN::from_array(&env, &[7u8; 32]);
+    client.set_fund_wasm_hash(&wasm_hash);
+
+    let wasm_events = events_with_topic(&env, symbol_short!("WASMUPDT"));
+    assert_eq!(wasm_events.len(), 1);
+
+    let event = wasm_events.get(0).unwrap();
+    assert_eq!(event.topics.len(), 1);
+    assert_eq!(
+        event.data,
+        (admin, wasm_hash).into_val(&env)
+    );
+
+    assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
+}
