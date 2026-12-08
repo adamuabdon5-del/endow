@@ -186,6 +186,7 @@ impl DafFund {
         }
 
         env.storage().instance().set(&ADVISORS, &new_advisors);
+        env.events().publish((symbol_short!("ADVRM"),), (advisor,));
     }
 
     pub fn get_advisors(env: Env) -> Vec<Address> {
