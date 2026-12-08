@@ -288,6 +288,15 @@ impl DafFund {
         });
 
         env.storage().instance().set(&DEPOSITS, &deposits);
+
+        env.events().publish(
+            (
+                symbol_short!("DEPOSIT"),
+                from,
+                token_address,
+            ),
+            (amount, deposit_id),
+        );
     }
 
     /// Recommend a grant. Counts as the caller's approval.
