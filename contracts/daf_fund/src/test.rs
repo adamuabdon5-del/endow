@@ -2,8 +2,8 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::Address as _,
-    Address, Env, String,
+    testutils::{Address as _, Events as _},
+    Address, Env, IntoVal, String,
 };
 
 fn setup_fund(env: &Env) -> (Address, Address, DafFundClient<'_>) {
@@ -264,4 +264,269 @@ fn test_deposit_zero_amount() {
     let token = Address::generate(&env);
 
     client.deposit(&donor, &token, &0i128);
+}
+
+#[test]
+fn test_init_emits_event() {
+    let env = Env::default();
+    let (contract_id, donor, _client) = setup_fund(&env);
+    let fund_name = String::from_str(&env, "Test Fund");
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), donor).into_val(&env),
+                (fund_name,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_pause_emits_event() {
+    let env = Env::default();
+    let (contract_id, _donor, client) = setup_fund(&env);
+
+    client.set_paused(&true);
+    client.set_paused(&false);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), _donor).into_val(&env),
+                (String::from_str(&env, "Test Fund"),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("PAUSEUPD"),).into_val(&env),
+                (true,).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("PAUSEUPD"),).into_val(&env),
+                (false,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_threshold_and_advisor_events() {
+    let env = Env::default();
+    let (contract_id, _donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+    client.set_required_approvals(&1u32);
+    client.remove_advisor(&advisor);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), _donor).into_val(&env),
+                (String::from_str(&env, "Test Fund"),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("ADVADD"),).into_val(&env),
+                (advisor.clone(),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("THRESHUPD"),).into_val(&env),
+                (2u32,).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("THRESHUPD"),).into_val(&env),
+                (1u32,).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("ADVRM"),).into_val(&env),
+                (advisor,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_deposit_emits_event() {
+    let env = Env::default();
+    let (contract_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    sac.mint_to(&donor, &1000i128);
+
+    client.deposit(&donor, &token, &500i128);
+    client.deposit(&donor, &token, &250i128);
+
+    let deposits = client.get_deposits();
+    assert_eq!(deposits.len(), 2);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), donor).into_val(&env),
+                (String::from_str(&env, "Test Fund"),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("DEPOSIT"), donor.clone(), token.clone()).into_val(&env),
+                (500i128, 0u64).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("DEPOSIT"), donor, token).into_val(&env),
+                (250i128, 1u64).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_grant_lifecycle_emits_events() {
+    let env = Env::default();
+    let (contract_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    sac.mint_to(&donor, &1000i128);
+
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+
+    client.deposit(&donor, &token, &1000i128);
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let memo = String::from_str(&env, "First grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+    assert_eq!(grant_id, 0);
+
+    client.approve_grant(&advisor, &grant_id);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), donor.clone()).into_val(&env),
+                (String::from_str(&env, "Test Fund"),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("DEPOSIT"), donor.clone(), token.clone()).into_val(&env),
+                (1000i128, 0u64).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("ADVADD"),).into_val(&env),
+                (advisor.clone(),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("THRESHUPD"),).into_val(&env),
+                (2u32,).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (
+                    symbol_short!("GRANTREC"),
+                    0u64,
+                    donor.clone(),
+                    recipient.clone(),
+                    token.clone()
+                ).into_val(&env),
+                (100i128, String::from_str(&env, "First grant")).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("GRNTAPPR"), 0u64, advisor).into_val(&env),
+                (2u32, 2u32).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("GRNTEXEC"), 0u64, recipient, token).into_val(&env),
+                (100i128,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_single_advisor_grant_executes_immediately_with_events() {
+    let env = Env::default();
+    let (contract_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    sac.mint_to(&donor, &1000i128);
+    let recipient = Address::generate(&env);
+
+    client.deposit(&donor, &token, &1000i128);
+
+    let memo = String::from_str(&env, "Instant grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+    assert_eq!(grant_id, 0);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        soroban_sdk::vec![
+            &env,
+            (
+                contract_id.clone(),
+                (symbol_short!("FUNDINIT"), donor.clone()).into_val(&env),
+                (String::from_str(&env, "Test Fund"),).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("DEPOSIT"), donor, token.clone()).into_val(&env),
+                (1000i128, 0u64).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (
+                    symbol_short!("GRANTREC"),
+                    0u64,
+                    donor,
+                    recipient.clone(),
+                    token.clone()
+                ).into_val(&env),
+                (100i128, String::from_str(&env, "Instant grant")).into_val(&env)
+            ),
+            (
+                contract_id.clone(),
+                (symbol_short!("GRNTEXEC"), 0u64, recipient, token).into_val(&env),
+                (100i128,).into_val(&env)
+            ),
+        ]
+    );
 }
