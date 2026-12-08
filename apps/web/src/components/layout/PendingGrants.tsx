@@ -200,7 +200,11 @@ export function PendingGrants({
                   >
                     Approved by:{" "}
                     {approvers
-                      .map((approver) => shortenAddress(approver, 4))
+                      .map((approver) =>
+                        approver === address
+                          ? `${shortenAddress(approver, 4)} (you)`
+                          : shortenAddress(approver, 4)
+                      )
                       .join(", ")}
                   </p>
                 )}
