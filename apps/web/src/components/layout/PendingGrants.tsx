@@ -240,6 +240,12 @@ export function PendingGrants({
                   </Button>
                 )}
 
+                {!authorizedAdvisor && !fullyApproved && (
+                  <p className="text-dim" style={{ fontSize: "0.8rem", textAlign: "center" }}>
+                    Only authorized fund advisors can approve this grant.
+                  </p>
+                )}
+
                 {fullyApproved && (
                   <Button
                     variant="secondary"
