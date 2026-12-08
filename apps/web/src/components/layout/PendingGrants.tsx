@@ -226,7 +226,15 @@ export function PendingGrants({
                 )}
 
                 {authorizedAdvisor && !fullyApproved && hasApproved && (
-                  <Button variant="secondary" disabled>
+                  <Button
+                    variant="secondary"
+                    style={{
+                      width: "100%",
+                      color: "var(--verified-text)",
+                      justifyContent: "center",
+                    }}
+                    disabled
+                  >
                     Already approved by you
                   </Button>
                 )}
