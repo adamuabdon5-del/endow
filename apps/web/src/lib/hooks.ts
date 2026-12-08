@@ -337,10 +337,15 @@ export async function removeAdvisor(
   advisorAddress: string
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.removeAdvisor(
+  const result = await contractService.removeAdvisor(
     callerAddress,
     fundAddress,
     advisorAddress,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`fund-advisors-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
 }
