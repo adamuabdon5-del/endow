@@ -113,6 +113,7 @@ export function PendingGrants({
             const approvers: string[] = Array.isArray(grant.approvers)
               ? grant.approvers.map(String)
               : [];
+            const hasApproved = Boolean(connected && address && approvers.includes(address));
 
             return (
               <div
