@@ -50,6 +50,10 @@ export default function Home() {
 
   const isAdvisorOfFund = (fund: DAFund): boolean => {
     if (!connected || !address) return false;
+    const advisors =
+      selectedFund?.id === fund.id && selectedFundAdvisors !== undefined
+        ? selectedFundAdvisors
+        : fund.advisors;
     return isDonorOfFund(fund.donor);
   };
 
