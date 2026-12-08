@@ -193,7 +193,7 @@ export function PendingGrants({
                   </p>
                 )}
 
-                {isAdvisor && !fullyApproved && (
+                {authorizedAdvisor && !fullyApproved && (
                   <Button
                     variant="primary"
                     style={{ width: "100%", justifyContent: "center" }}
