@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui";
 import { useWallet } from "@/lib/WalletContext";
 import { Nonprofit } from "@/lib/stellar";
 import { verifyNonprofit } from "@/lib/verification";
-import { useUserFunds } from "@/lib/hooks";
+import { useUserFunds, useFundAdvisors, isFundAdvisor } from "@/lib/hooks";
 import { getContractConfig } from "@/lib/config";
 import type { NonprofitVerification } from "@/lib/verification";
 import type { DAFund } from "@/lib/stellar";
@@ -37,6 +37,8 @@ export default function Home() {
   const [showManageAdvisors, setShowManageAdvisors] = useState(false);
   const [showPendingGrants, setShowPendingGrants] = useState(false);
 
+  const { data: selectedFundAdvisors } = useFundAdvisors(selectedFund?.id ?? null);
+
   const [verifyingNonprofit, setVerifyingNonprofit] = useState<string | null>(null);
   const [verificationResults, setVerificationResults] = useState<Record<string, NonprofitVerification>>({});
 
@@ -45,6 +47,15 @@ export default function Home() {
 
   const isDonorOfFund = (fundDonor: string): boolean =>
     Boolean(connected && address && fundDonor === address);
+
+  const isAdvisorOfFund = (fund: DAFund): boolean => {
+    if (!connected || !address) return false;
+    const advisors =
+      selectedFund?.id === fund.id && selectedFundAdvisors !== undefined
+        ? selectedFundAdvisors
+        : fund.advisors;
+    return isFundAdvisor(address, advisors, fund.donor);
+  };
 
   const handleVerifyNonprofit = async (nonprofit: Nonprofit) => {
     setVerifyingNonprofit(nonprofit.id);
@@ -177,7 +188,7 @@ export default function Home() {
           onClose={() => setShowPendingGrants(false)}
           fundName={selectedFund.name}
           fundAddress={selectedFund.id}
-          isAdvisor={isDonorOfFund(selectedFund.donor)}
+          isAdvisor={isAdvisorOfFund(selectedFund)}
           onSuccess={() => refreshFunds()}
         />
       )}

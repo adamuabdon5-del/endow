@@ -3,7 +3,8 @@
 import React from "react";
 import { HeartHandshake, Users, Clock } from "lucide-react";
 import { Button, Card, Status } from "@/components/ui";
-import { useFundDetails } from "@/lib/hooks";
+import { useFundDetails, isFundAdvisor } from "@/lib/hooks";
+import { useWallet } from "@/lib/WalletContext";
 import { shortenAddress } from "@/lib/wallet";
 import type { DAFund } from "@/lib/stellar";
 
@@ -17,7 +18,13 @@ interface FundCardProps {
 }
 
 export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecommendGrant, onReviewGrants }: FundCardProps) {
+  const { connected, address } = useWallet();
   const { data: details } = useFundDetails(fund.id);
+
+  const advisors = details?.advisors ?? fund.advisors;
+  const isAdvisor = Boolean(
+    connected && (isOwner || isFundAdvisor(address, advisors, fund.donor))
+  );
 
   const xlm = details?.balances.xlm ?? fund.balanceXLM;
   const usdc = details?.balances.usdc ?? fund.balanceUSDC;
@@ -80,7 +87,7 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
         </Button>
       </div>
 
-      {isOwner && (
+      {isAdvisor && (
         <Button
           variant="secondary"
           style={{ width: "100%", marginTop: "var(--space-sm)", justifyContent: "center" }}

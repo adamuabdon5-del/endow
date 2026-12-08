@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import { Modal, Button, Status } from "@/components/ui";
-import { Loader2, ShieldCheck, Send } from "lucide-react";
+import { Loader2, ShieldCheck, Send, CheckCircle2 } from "lucide-react";
 import { useWallet } from "@/lib/WalletContext";
-import { usePendingGrants, approveGrant } from "@/lib/hooks";
+import { usePendingGrants, useFundAdvisors, isFundAdvisor, approveGrant } from "@/lib/hooks";
 import { shortenAddress } from "@/lib/wallet";
 
 interface PendingGrantsProps {
@@ -28,16 +28,31 @@ export function PendingGrants({
   const { data, error: loadError, isLoading, mutate } = usePendingGrants(
     isOpen ? fundAddress : null
   );
+  const { data: advisors } = useFundAdvisors(isOpen ? fundAddress : null);
   const [approving, setApproving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const pendingGrants = data?.pending ?? [];
   const required = data?.required ?? 1;
+  const authorizedAdvisor = Boolean(
+    connected &&
+      address &&
+      (advisors !== undefined ? isFundAdvisor(address, advisors) : isAdvisor)
+  );
 
   const handleApprove = async (grantId: number) => {
     if (!connected || !address) {
       setError("Please connect your wallet first");
+      return;
+    }
+
+    const targetGrant = pendingGrants.find((g: any) => Number(g.id) === grantId);
+    const targetApprovers: string[] = Array.isArray(targetGrant?.approvers)
+      ? targetGrant.approvers.map(String)
+      : [];
+    if (targetApprovers.includes(address)) {
+      setError("You have already approved this grant");
       return;
     }
 
@@ -95,6 +110,10 @@ export function PendingGrants({
             const approvals = Number(grant.approvals ?? 0);
             const id = Number(grant.id);
             const fullyApproved = isFullyApproved(approvals);
+            const approvers: string[] = Array.isArray(grant.approvers)
+              ? grant.approvers.map(String)
+              : [];
+            const hasApproved = Boolean(connected && address && approvers.includes(address));
 
             return (
               <div
@@ -174,7 +193,23 @@ export function PendingGrants({
                   </p>
                 )}
 
-                {isAdvisor && !fullyApproved && (
+                {approvers.length > 0 && (
+                  <p
+                    className="text-dim"
+                    style={{ fontSize: "0.75rem", marginBottom: "var(--space-md)" }}
+                  >
+                    Approved by:{" "}
+                    {approvers
+                      .map((approver) =>
+                        approver === address
+                          ? `${shortenAddress(approver, 4)} (you)`
+                          : shortenAddress(approver, 4)
+                      )
+                      .join(", ")}
+                  </p>
+                )}
+
+                {authorizedAdvisor && !fullyApproved && !hasApproved && (
                   <Button
                     variant="primary"
                     style={{ width: "100%", justifyContent: "center" }}
@@ -188,6 +223,27 @@ export function PendingGrants({
                     )}
                     {approving === id ? "Approving..." : "Approve Grant"}
                   </Button>
+                )}
+
+                {authorizedAdvisor && !fullyApproved && hasApproved && (
+                  <Button
+                    variant="secondary"
+                    style={{
+                      width: "100%",
+                      color: "var(--verified-text)",
+                      justifyContent: "center",
+                    }}
+                    disabled
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    Already approved by you
+                  </Button>
+                )}
+
+                {!authorizedAdvisor && !fullyApproved && (
+                  <p className="text-dim" style={{ fontSize: "0.8rem", textAlign: "center" }}>
+                    Only authorized fund advisors can approve this grant.
+                  </p>
                 )}
 
                 {fullyApproved && (

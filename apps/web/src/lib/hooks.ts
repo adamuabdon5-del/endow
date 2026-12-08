@@ -66,6 +66,16 @@ export function usePendingGrants(fundAddress: string | null, config?: SWRConfigu
   );
 }
 
+export function isFundAdvisor(
+  walletAddress: string | null | undefined,
+  advisors?: string[],
+  donor?: string
+): boolean {
+  if (!walletAddress) return false;
+  if (donor && donor === walletAddress) return true;
+  return Array.isArray(advisors) && advisors.includes(walletAddress);
+}
+
 export function useFundAdvisors(fundAddress: string | null, config?: SWRConfiguration) {
   const contractService = getContractService();
 
@@ -176,10 +186,24 @@ export function useUserFunds(config?: SWRConfiguration) {
         );
       }
 
-      const userFunds = await contractService.getFundsByDonor(address);
+      const allFunds = await contractService.getAllFunds();
+
+      const matchingFunds = (
+        await Promise.all(
+          allFunds.map(async (fund) => {
+            const advisors = await contractService
+              .getAdvisors(fund.fundAddress)
+              .catch(() => (fund.donor === address ? [fund.donor] : []));
+            if (!isFundAdvisor(address, advisors, fund.donor)) {
+              return null;
+            }
+            return { fund, advisors };
+          })
+        )
+      ).filter((entry): entry is { fund: (typeof allFunds)[number]; advisors: string[] } => entry !== null);
 
       const enrichedFunds: DAFund[] = await Promise.all(
-        userFunds.map(async (fund) => {
+        matchingFunds.map(async ({ fund, advisors }) => {
           const [donor, name, grants, balances, deposits] = await Promise.all([
             contractService.getDonor(fund.fundAddress).catch(() => fund.donor),
             contractService.getName(fund.fundAddress).catch(() => fund.fundName),
@@ -192,6 +216,7 @@ export function useUserFunds(config?: SWRConfiguration) {
             id: fund.fundAddress,
             name,
             donor,
+            advisors,
             balanceXLM: balances.xlm,
             balanceUSDC: balances.usdc,
             createdAt: new Date().toISOString().split("T")[0],
@@ -252,7 +277,7 @@ export async function recommendGrant(
   const contractService = getContractService();
   const tokenAddress = tokenContractId(asset);
   const amountStroops = toStroops(amount);
-  return contractService.recommendGrant(
+  const result = await contractService.recommendGrant(
     callerAddress,
     fundAddress,
     tokenAddress,
@@ -261,6 +286,11 @@ export async function recommendGrant(
     memo,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`pending-grants-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
 }
 
 export async function approveGrant(
@@ -269,12 +299,17 @@ export async function approveGrant(
   grantId: number
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.approveGrant(
+  const result = await contractService.approveGrant(
     callerAddress,
     fundAddress,
     grantId,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`pending-grants-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
 }
 
 export async function addAdvisor(
@@ -283,12 +318,17 @@ export async function addAdvisor(
   advisorAddress: string
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.addAdvisor(
+  const result = await contractService.addAdvisor(
     callerAddress,
     fundAddress,
     advisorAddress,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`fund-advisors-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
 }
 
 export async function removeAdvisor(
@@ -297,10 +337,15 @@ export async function removeAdvisor(
   advisorAddress: string
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.removeAdvisor(
+  const result = await contractService.removeAdvisor(
     callerAddress,
     fundAddress,
     advisorAddress,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`fund-advisors-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
+  return result;
 }
