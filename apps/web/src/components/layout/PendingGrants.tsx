@@ -35,6 +35,11 @@ export function PendingGrants({
 
   const pendingGrants = data?.pending ?? [];
   const required = data?.required ?? 1;
+  const authorizedAdvisor = Boolean(
+    connected &&
+      address &&
+      (advisors !== undefined ? isFundAdvisor(address, advisors) : isAdvisor)
+  );
 
   const handleApprove = async (grantId: number) => {
     if (!connected || !address) {
