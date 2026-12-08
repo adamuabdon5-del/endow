@@ -198,7 +198,10 @@ export function PendingGrants({
                     className="text-dim"
                     style={{ fontSize: "0.75rem", marginBottom: "var(--space-md)" }}
                   >
-                    Approved by: {approvers.length}
+                    Approved by:{" "}
+                    {approvers
+                      .map((approver) => shortenAddress(approver, 4))
+                      .join(", ")}
                   </p>
                 )}
 
