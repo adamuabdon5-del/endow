@@ -50,7 +50,19 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
     }
   }, [isOpen, nonprofit]);
 
-  const effectiveRecipient = selectedRecipient ?? nonprofit ?? null;
+  const recipientName =
+    recipientMode === "directory" && selectedRecipient
+      ? selectedRecipient.name
+      : recipientMode === "custom" && isValidStellarAddress(customAddress)
+        ? customAddress.slice(0, 8) + "…" + customAddress.slice(-6)
+        : null;
+
+  const close = () => {
+    onClose();
+    setError(null);
+    setAmountError(null);
+    setAddressError(null);
+  };
 
   const resolveRecipient = (): { address: string; name: string } | null => {
     if (recipientMode === "custom") {
@@ -77,13 +89,6 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
     return { address: selectedRecipient.stellarAddress, name: selectedRecipient.name };
   };
 
-  const close = () => {
-    onClose();
-    setError(null);
-    setAmountError(null);
-    setAddressError(null);
-  };
-
   const validate = (): boolean => {
     const num = parseFloat(amount);
     if (!amount || Number.isNaN(num) || num <= 0) {
@@ -102,10 +107,6 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       setError("Memo must be 256 characters or less");
       return false;
     }
-    if (effectiveRecipient && !isValidStellarAddress(effectiveRecipient.stellarAddress)) {
-      setError("Nonprofit Stellar address is a placeholder — set a real G... address first");
-      return false;
-    }
     try {
       tokenContractId(asset);
     } catch (e: any) {
@@ -118,14 +119,16 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!effectiveRecipient || !fund) {
-      setError("Select a fund and recipient first");
+    if (!fund) {
+      setError("Select a fund first");
       return;
     }
     if (!connected || !address) {
       setError("Please connect your wallet first");
       return;
     }
+    const recipient = resolveRecipient();
+    if (!recipient) return;
     if (!validate()) return;
 
     setSubmitting(true);
@@ -134,12 +137,12 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       const { grantId, txHash } = await recommendGrant(
         address,
         fund.id,
-        effectiveRecipient.stellarAddress,
+        recipient.address,
         amount,
-        memo || `Grant to ${effectiveRecipient.name}`,
+        memo || `Grant to ${recipient.name}`,
         asset
       );
-      toast.success(`Grant #${grantId} recommended`, `${amount} ${asset} → ${effectiveRecipient.name}`, txHash);
+      toast.success(`Grant #${grantId} recommended`, `${amount} ${asset} → ${recipient.name}`, txHash);
       setAmount("");
       setMemo("");
       onSuccess();
@@ -158,7 +161,7 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       isOpen={isOpen}
       onClose={close}
       title="Recommend a Grant"
-      subtitle={effectiveRecipient ? `Recipient: ${effectiveRecipient.name}` : undefined}
+      subtitle={recipientName ? `Recipient: ${recipientName}` : undefined}
     >
       <form onSubmit={handleSubmit} noValidate>
         {funds.length > 1 && (
@@ -208,7 +211,7 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
             <select
               id="grant-recipient"
               className="input"
-              value={selectedRecipient?.id ?? nonprofit?.id ?? ""}
+              value={selectedRecipient?.id ?? ""}
               onChange={(e) => {
                 const np = MOCK_NONPROFITS.find((n) => n.id === e.target.value) ?? null;
                 setSelectedRecipient(np);
