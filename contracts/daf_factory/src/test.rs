@@ -159,3 +159,24 @@ fn test_initialize_emits_event() {
     assert_eq!(event.topics.len(), 1);
     assert_eq!(event.data, admin.into_val(&env));
 }
+
+#[test]
+fn test_register_fund_emits_event() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+
+    let donor = Address::generate(&env);
+    let fund_address = Address::generate(&env);
+    let fund_name = String::from_str(&env, "My First DAF");
+
+    client.register_fund(&donor, &fund_address, &fund_name);
+
+    let reg_events = events_with_topic(&env, symbol_short!("FUNDREG"));
+    assert_eq!(reg_events.len(), 1);
+
+    let event = reg_events.get(0).unwrap();
+    assert_eq!(event.topics.len(), 3);
+    assert_eq!(event.topics.get(1).unwrap(), donor.into_val(&env));
+    assert_eq!(event.topics.get(2).unwrap(), fund_address.into_val(&env));
+    assert_eq!(event.data, fund_name.into_val(&env));
+}
