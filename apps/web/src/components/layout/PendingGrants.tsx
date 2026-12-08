@@ -48,6 +48,9 @@ export function PendingGrants({
     }
 
     const targetGrant = pendingGrants.find((g: any) => Number(g.id) === grantId);
+    const targetApprovers: string[] = Array.isArray(targetGrant?.approvers)
+      ? targetGrant.approvers.map(String)
+      : [];
 
     setApproving(grantId);
     setError(null);
