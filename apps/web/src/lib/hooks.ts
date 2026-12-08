@@ -299,12 +299,13 @@ export async function approveGrant(
   grantId: number
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.approveGrant(
+  const result = await contractService.approveGrant(
     callerAddress,
     fundAddress,
     grantId,
     signTransaction
   );
+  return result;
 }
 
 export async function addAdvisor(
