@@ -3,7 +3,7 @@
 import React from "react";
 import { HeartHandshake, Users, Clock } from "lucide-react";
 import { Button, Card, Status } from "@/components/ui";
-import { useFundDetails } from "@/lib/hooks";
+import { useFundDetails, isFundAdvisor } from "@/lib/hooks";
 import { shortenAddress } from "@/lib/wallet";
 import type { DAFund } from "@/lib/stellar";
 
