@@ -52,6 +52,7 @@ export interface DAFund {
   id: string;
   name: string;
   donor: string;
+  advisors?: string[];
   balanceXLM: number;
   balanceUSDC: number;
   createdAt: string;
