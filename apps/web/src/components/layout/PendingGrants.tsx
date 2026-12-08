@@ -6,6 +6,8 @@ import { Loader2, ShieldCheck, Send, CheckCircle2 } from "lucide-react";
 import { useWallet } from "@/lib/WalletContext";
 import { usePendingGrants, useFundAdvisors, isFundAdvisor, approveGrant } from "@/lib/hooks";
 import { shortenAddress } from "@/lib/wallet";
+import { fromStroops } from "@/lib/contracts";
+import { resolveAssetSymbol } from "@/lib/network";
 
 interface PendingGrantsProps {
   isOpen: boolean;
@@ -179,7 +181,8 @@ export function PendingGrants({
                     <span className="text-muted">Amount:</span>
                     <span className="text-brass">
                       {" "}
-                      {(Number(grant.amount) / 1e7).toLocaleString()} tokens
+                      {fromStroops(grant.amount ?? 0).toLocaleString()}{" "}
+                      {resolveAssetSymbol(grant.token_address)}
                     </span>
                   </div>
                 </div>

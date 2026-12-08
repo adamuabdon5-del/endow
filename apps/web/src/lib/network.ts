@@ -90,6 +90,34 @@ export function getUsdcTokenContractId(name?: string): string {
   return getNetworkConfig(name).contracts.usdcToken || "";
 }
 
+/**
+ * Resolve a human-readable asset symbol for a token contract address.
+ *
+ * Matches the address against the active network's native (XLM) and USDC
+ * token contracts. For any other SEP-41 token, falls back to a shortened
+ * form of its contract id (e.g. "CA3D…7KQZ") since we have no symbol
+ * metadata client-side.
+ */
+export function resolveAssetSymbol(tokenAddress: string | null | undefined): string {
+  const addr = String(tokenAddress ?? "").trim().toLowerCase();
+  if (!addr) return "tokens";
+
+  const native = getNativeTokenContractId().toLowerCase();
+  const usdc = getUsdcTokenContractId().toLowerCase();
+
+  if (native && addr === native) return "XLM";
+  if (usdc && addr === usdc) return "USDC";
+
+  return shortenContractId(addr);
+}
+
+/** Shorten a contract id for display: "CA3D…7KQZ". */
+export function shortenContractId(address: string, chars = 4): string {
+  if (!address) return "";
+  if (address.length <= chars * 2 + 1) return address;
+  return `${address.slice(0, chars)}…${address.slice(-chars)}`;
+}
+
 export function getRpcUrl(name?: string): string {
   return getNetworkConfig(name).rpcUrl;
 }

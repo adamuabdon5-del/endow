@@ -7,6 +7,7 @@ import { useWallet } from "@/lib/WalletContext";
 import { useAccountBalances } from "@/lib/hooks";
 import type { DAFund } from "@/lib/stellar";
 import { fromStroops } from "@/lib/contracts";
+import { resolveAssetSymbol } from "@/lib/network";
 
 interface ImpactSectionProps {
   funds: DAFund[];
@@ -34,16 +35,17 @@ export function ImpactSection({ funds }: ImpactSectionProps) {
           ts: Number(d.timestamp ?? d.created_at ?? 0),
           date: formatDate(d.timestamp ?? d.created_at ?? 0),
           description: `Deposit → ${f.name}`,
-          amount: `${fromStroops(d.amount ?? 0).toLocaleString()} tokens`,
+          amount: `${fromStroops(d.amount ?? 0).toLocaleString()} ${resolveAssetSymbol(d.token_address)}`,
           type: "in",
         });
       }
       for (const g of f.grants ?? []) {
+        const executed = Boolean(g.executed);
         rows.push({
           ts: Number(g.created_at ?? 0),
           date: formatDate(g.created_at ?? 0),
-          description: g.memo ? String(g.memo).slice(0, 42) : `Grant #${g.id}`,
-          amount: `${fromStroops(g.amount ?? 0).toLocaleString()} tokens`,
+          description: `${g.memo ? String(g.memo).slice(0, 42) : `Grant #${g.id}`} · ${executed ? "executed" : "pending approval"}`,
+          amount: `${fromStroops(g.amount ?? 0).toLocaleString()} ${resolveAssetSymbol(g.token_address)}`,
           type: "out",
         });
       }
@@ -53,7 +55,9 @@ export function ImpactSection({ funds }: ImpactSectionProps) {
 
   const totalXlm = funds.reduce((s, f) => s + (f.balanceXLM || 0), 0);
   const totalUsdc = funds.reduce((s, f) => s + (f.balanceUSDC || 0), 0);
-  const executedGrants = funds.flatMap((f) => f.grants ?? []).length;
+  const executedGrants = funds
+    .flatMap((f) => f.grants ?? [])
+    .filter((g) => Boolean(g.executed)).length;
 
   return (
     <section aria-labelledby="impact-heading">
@@ -78,7 +82,7 @@ export function ImpactSection({ funds }: ImpactSectionProps) {
               {totalXlm.toLocaleString()} XLM
             </span>
             <span className="text-muted" style={{ fontSize: "0.85rem", display: "block", marginTop: "4px" }}>
-              ${totalUsdc.toLocaleString()} USDC · {executedGrants} grants
+              ${totalUsdc.toLocaleString()} USDC · {executedGrants} executed grants
             </span>
           </div>
           <div>
