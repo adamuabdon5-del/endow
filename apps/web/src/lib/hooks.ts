@@ -216,6 +216,7 @@ export function useUserFunds(config?: SWRConfiguration) {
             id: fund.fundAddress,
             name,
             donor,
+            advisors,
             balanceXLM: balances.xlm,
             balanceUSDC: balances.usdc,
             createdAt: new Date().toISOString().split("T")[0],
