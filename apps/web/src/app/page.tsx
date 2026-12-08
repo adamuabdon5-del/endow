@@ -121,7 +121,9 @@ export default function Home() {
           }}
           onRecommendGrant={(f) => {
             setSelectedFund(f);
-            // Default recipient selection happens in Nonprofits section; here open grant modal directly
+            // Opening from a FundCard: no recipient chosen yet — let the
+            // user pick one (or enter a custom address) inside GrantModal.
+            setSelectedNonprofit(null);
             setShowGrantModal(true);
           }}
           onReviewGrants={(f) => {
