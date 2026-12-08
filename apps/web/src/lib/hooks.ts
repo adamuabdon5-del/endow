@@ -318,12 +318,13 @@ export async function addAdvisor(
   advisorAddress: string
 ): Promise<{ txHash: string }> {
   const contractService = getContractService();
-  return contractService.addAdvisor(
+  const result = await contractService.addAdvisor(
     callerAddress,
     fundAddress,
     advisorAddress,
     signTransaction
   );
+  return result;
 }
 
 export async function removeAdvisor(
