@@ -324,6 +324,10 @@ export async function addAdvisor(
     advisorAddress,
     signTransaction
   );
+  await Promise.all([
+    globalMutate(`fund-advisors-${fundAddress}`),
+    globalMutate(`fund-details-${fundAddress}`),
+  ]);
   return result;
 }
 
