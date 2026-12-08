@@ -21,6 +21,8 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
   const { connected, address } = useWallet();
   const { data: details } = useFundDetails(fund.id);
 
+  const advisors = details?.advisors ?? fund.advisors;
+
   const xlm = details?.balances.xlm ?? fund.balanceXLM;
   const usdc = details?.balances.usdc ?? fund.balanceUSDC;
   const pendingCount = details
