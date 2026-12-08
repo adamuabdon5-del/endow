@@ -37,6 +37,18 @@ export function FundsSection({
   const { connected, address } = useWallet();
   const notConfigured = configMissing.length > 0;
 
+  // Primary-donor funds first, co-advised funds after.
+  const sortedFunds = React.useMemo(
+    () =>
+      [...funds].sort((a, b) => {
+        const aPrimary = a.userRole === "Primary Donor" || a.donor === address;
+        const bPrimary = b.userRole === "Primary Donor" || b.donor === address;
+        if (aPrimary === bPrimary) return 0;
+        return aPrimary ? -1 : 1;
+      }),
+    [funds, address]
+  );
+
   return (
     <section aria-labelledby="funds-heading">
       <div className="flex justify-between items-center" style={{ marginBottom: "var(--space-lg)" }}>
@@ -106,7 +118,7 @@ export function FundsSection({
         </Card>
       )}
 
-      {!isLoading && !error && funds.length > 0 && funds.map((fund) => (
+      {!isLoading && !error && sortedFunds.length > 0 && sortedFunds.map((fund) => (
         <FundCard
           key={fund.id}
           fund={fund}

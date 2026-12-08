@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { HeartHandshake, Users, Clock } from "lucide-react";
+import { Crown, HeartHandshake, Users, Clock } from "lucide-react";
 import { Button, Card, Status } from "@/components/ui";
 import { useFundDetails, isFundAdvisor } from "@/lib/hooks";
 import { useWallet } from "@/lib/WalletContext";
@@ -22,6 +22,9 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
   const { data: details } = useFundDetails(fund.id);
 
   const advisors = details?.advisors ?? fund.advisors;
+  const isPrimaryDonor = Boolean(
+    connected && address && (fund.donor === address || fund.userRole === "Primary Donor")
+  );
   const isAdvisor = Boolean(
     connected && (isOwner || isFundAdvisor(address, advisors, fund.donor))
   );
@@ -41,6 +44,30 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
           <span className="text-dim" style={{ fontSize: "0.85rem" }} title={fund.donor}>
             Advisor: {shortenAddress(fund.donor, 4)}
           </span>
+          {connected && (
+            <div
+              className="flex items-center gap-sm"
+              style={{ marginTop: "var(--space-xs)" }}
+              title={
+                isPrimaryDonor
+                  ? "You created this fund and are its primary donor."
+                  : "You were added as a co-advisor on this fund by its primary donor."
+              }
+            >
+              <Crown
+                size={13}
+                aria-hidden="true"
+                className={isPrimaryDonor ? "text-brass" : "text-dim"}
+                fill={isPrimaryDonor ? "currentColor" : "none"}
+              />
+              <span
+                className={isPrimaryDonor ? "text-brass" : "text-verdigris"}
+                style={{ fontSize: "0.78rem", fontWeight: 600, letterSpacing: "0.02em" }}
+              >
+                {isPrimaryDonor ? "You are the Primary Donor" : `You are a Co-Advisor${!isPrimaryDonor && fund.donor ? ` · ${shortenAddress(fund.donor, 4)}` : ""}`}
+              </span>
+            </div>
+          )}
         </div>
         <Status status={paused ? "error" : "verified"}>{paused ? "Paused" : "Active DAF"}</Status>
       </div>

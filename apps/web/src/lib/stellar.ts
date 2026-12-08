@@ -45,6 +45,9 @@ export {
   getUsdcTokenContractId,
 } from "./network";
 
+/** Role of the connected wallet relative to a fund. */
+export type FundRole = "Primary Donor" | "Co-Advisor";
+
 /**
  * Interface representing a Donor-Advised Fund
  */
@@ -53,6 +56,8 @@ export interface DAFund {
   name: string;
   donor: string;
   advisors?: string[];
+  /** Role of the connected wallet for this fund (set by useUserFunds). */
+  userRole?: FundRole;
   balanceXLM: number;
   balanceUSDC: number;
   createdAt: string;
