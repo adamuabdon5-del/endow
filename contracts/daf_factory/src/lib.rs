@@ -31,6 +31,10 @@ impl DafFactory {
         let admin: Address = env.storage().instance().get(&ADMIN).expect("Not initialized");
         admin.require_auth();
         env.storage().instance().set(&WASM_HASH, &wasm_hash);
+        env.events().publish(
+            (symbol_short!("WASMUPDT"),),
+            (admin, wasm_hash),
+        );
     }
 
     pub fn get_fund_wasm_hash(env: Env) -> BytesN<32> {
