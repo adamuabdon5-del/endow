@@ -353,8 +353,28 @@ impl DafFund {
             .get(&REQUIRED_APPROVALS)
             .unwrap_or(1u32);
 
+        env.events().publish(
+            (
+                symbol_short!("GRANTREC"),
+                grant_id,
+                caller,
+                recipient,
+                token_address,
+            ),
+            (amount, memo,),
+        );
+
         if grant.approvals >= required {
             Self::execute_grant(&env, &grant);
+            env.events().publish(
+                (
+                    symbol_short!("GRNTEXEC"),
+                    grant_id,
+                    recipient,
+                    token_address,
+                ),
+                (amount,),
+            );
         }
 
         let mut pending: Vec<PendingGrant> = env
