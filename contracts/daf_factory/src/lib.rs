@@ -96,8 +96,17 @@ impl DafFactory {
             }
         }
 
-        funds.push_back((donor, fund_address, fund_name));
+        funds.push_back((donor.clone(), fund_address.clone(), fund_name));
         env.storage().instance().set(&FUNDS, &funds);
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDREG"),
+                donor,
+                fund_address,
+            ),
+            (fund_name,),
+        );
     }
 
     /// Get all registered DAF funds
