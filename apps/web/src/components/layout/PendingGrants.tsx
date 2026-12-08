@@ -47,6 +47,8 @@ export function PendingGrants({
       return;
     }
 
+    const targetGrant = pendingGrants.find((g: any) => Number(g.id) === grantId);
+
     setApproving(grantId);
     setError(null);
     setSuccess(null);
