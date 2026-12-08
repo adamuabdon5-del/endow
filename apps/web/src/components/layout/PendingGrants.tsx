@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Modal, Button, Status } from "@/components/ui";
-import { Loader2, ShieldCheck, Send } from "lucide-react";
+import { Loader2, ShieldCheck, Send, CheckCircle2 } from "lucide-react";
 import { useWallet } from "@/lib/WalletContext";
 import { usePendingGrants, approveGrant } from "@/lib/hooks";
 import { shortenAddress } from "@/lib/wallet";
