@@ -2,8 +2,8 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::Address as _,
-    Address, Env, String,
+    testutils::{Address as _, Events as _},
+    Address, Env, IntoVal, String,
 };
 
 fn setup_factory(env: &Env) -> (Address, DafFactoryClient<'_>) {
@@ -131,4 +131,79 @@ fn test_create_fund_without_wasm_hash() {
     let salt = soroban_sdk::BytesN::from_array(&env, &[0u8; 32]);
 
     client.create_fund(&donor, &fund_name, &salt);
+}
+
+#[test]
+fn test_initialize_emits_event() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![
+            &env,
+            (
+                client.address.clone(),
+                (symbol_short!("INIT"),).into_val(&env),
+                (admin,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_register_fund_emits_event() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+
+    let donor = Address::generate(&env);
+    let fund_address = Address::generate(&env);
+    let fund_name = String::from_str(&env, "My First DAF");
+
+    client.register_fund(&donor, &fund_address, &fund_name);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![
+            &env,
+            (
+                client.address.clone(),
+                (symbol_short!("INIT"),).into_val(&env),
+                (_admin,).into_val(&env)
+            ),
+            (
+                client.address.clone(),
+                (symbol_short!("FUNDREG"), donor, fund_address).into_val(&env),
+                (fund_name,).into_val(&env)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_set_wasm_hash_emits_event() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+
+    let wasm_hash = soroban_sdk::BytesN::from_array(&env, &[7u8; 32]);
+    client.set_fund_wasm_hash(&wasm_hash);
+
+    assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
+
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![
+            &env,
+            (
+                client.address.clone(),
+                (symbol_short!("INIT"),).into_val(&env),
+                (admin.clone(),).into_val(&env)
+            ),
+            (
+                client.address.clone(),
+                (symbol_short!("WASMUPDT"),).into_val(&env),
+                (admin, wasm_hash).into_val(&env)
+            ),
+        ]
+    );
 }

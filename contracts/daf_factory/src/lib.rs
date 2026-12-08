@@ -1,7 +1,7 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contractimpl, symbol_short, Address, BytesN, ContractExecutable, Env, IntoVal, String,
-    Symbol, Vec,
+    contract, contractimpl, symbol_short, Address, BytesN, ContractExecutable, Env, IntoVal,
+    String, Symbol, Vec,
 };
 
 const ADMIN: Symbol = symbol_short!("ADMIN");
@@ -20,6 +20,10 @@ impl DafFactory {
         }
         admin.require_auth();
         env.storage().instance().set(&ADMIN, &admin);
+        env.events().publish(
+            (symbol_short!("INIT"),),
+            (admin,),
+        );
     }
 
     /// Set the WASM hash used when creating new DAF fund instances. Admin only.
@@ -27,6 +31,10 @@ impl DafFactory {
         let admin: Address = env.storage().instance().get(&ADMIN).expect("Not initialized");
         admin.require_auth();
         env.storage().instance().set(&WASM_HASH, &wasm_hash);
+        env.events().publish(
+            (symbol_short!("WASMUPDT"),),
+            (admin, wasm_hash),
+        );
     }
 
     pub fn get_fund_wasm_hash(env: Env) -> BytesN<32> {
@@ -60,7 +68,16 @@ impl DafFactory {
         ];
         let _: () = env.invoke_contract(&fund_address, &symbol_short!("init"), init_args);
 
-        Self::register_fund_internal(&env, donor, fund_address.clone(), fund_name);
+        Self::register_fund_internal(&env, donor.clone(), fund_address.clone(), fund_name.clone());
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDCR8"),
+                donor,
+                fund_address,
+            ),
+            (fund_name,),
+        );
         fund_address
     }
 
@@ -88,8 +105,17 @@ impl DafFactory {
             }
         }
 
-        funds.push_back((donor, fund_address, fund_name));
+        funds.push_back((donor.clone(), fund_address.clone(), fund_name));
         env.storage().instance().set(&FUNDS, &funds);
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDREG"),
+                donor,
+                fund_address,
+            ),
+            (fund_name,),
+        );
     }
 
     /// Get all registered DAF funds

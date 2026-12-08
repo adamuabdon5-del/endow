@@ -72,6 +72,14 @@ impl DafFund {
         let mut advisors: Vec<Address> = Vec::new(&env);
         advisors.push_back(donor.clone());
         env.storage().instance().set(&ADVISORS, &advisors);
+
+        env.events().publish(
+            (
+                symbol_short!("FUNDINIT"),
+                donor,
+            ),
+            (fund_name,),
+        );
     }
 
     /// Pause or unpause fund operations (grants). Only the primary donor can pause.
@@ -79,6 +87,7 @@ impl DafFund {
         let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
         donor.require_auth();
         env.storage().instance().set(&PAUSED, &paused);
+        env.events().publish((symbol_short!("PAUSEUPD"),), (paused,));
     }
 
     pub fn is_paused(env: Env) -> bool {
@@ -105,6 +114,7 @@ impl DafFund {
         }
 
         env.storage().instance().set(&REQUIRED_APPROVALS, &threshold);
+        env.events().publish((symbol_short!("THRESHUPD"),), (threshold,));
     }
 
     /// Add a co-advisor to the fund (multi-sig support). Only the donor can add advisors.
@@ -128,8 +138,9 @@ impl DafFund {
             }
         }
 
-        advisors.push_back(advisor);
+        advisors.push_back(advisor.clone());
         env.storage().instance().set(&ADVISORS, &advisors);
+        env.events().publish((symbol_short!("ADVADD"),), (advisor,));
     }
 
     /// Remove a co-advisor from the fund. Cannot remove the primary donor.
@@ -175,6 +186,7 @@ impl DafFund {
         }
 
         env.storage().instance().set(&ADVISORS, &new_advisors);
+        env.events().publish((symbol_short!("ADVRM"),), (advisor,));
     }
 
     pub fn get_advisors(env: Env) -> Vec<Address> {
@@ -276,6 +288,15 @@ impl DafFund {
         });
 
         env.storage().instance().set(&DEPOSITS, &deposits);
+
+        env.events().publish(
+            (
+                symbol_short!("DEPOSIT"),
+                from,
+                token_address,
+            ),
+            (amount, deposit_id),
+        );
     }
 
     /// Recommend a grant. Counts as the caller's approval.
@@ -332,8 +353,28 @@ impl DafFund {
             .get(&REQUIRED_APPROVALS)
             .unwrap_or(1u32);
 
+        env.events().publish(
+            (
+                symbol_short!("GRANTREC"),
+                grant_id,
+                caller,
+                recipient,
+                token_address,
+            ),
+            (amount, memo,),
+        );
+
         if grant.approvals >= required {
             Self::execute_grant(&env, &grant);
+            env.events().publish(
+                (
+                    symbol_short!("GRNTEXEC"),
+                    grant_id,
+                    recipient,
+                    token_address,
+                ),
+                (amount,),
+            );
         }
 
         let mut pending: Vec<PendingGrant> = env
@@ -384,8 +425,26 @@ impl DafFund {
                 grant.approvals += 1;
                 pending.set(i, grant.clone());
 
+                env.events().publish(
+                    (
+                        symbol_short!("GRNTAPPR"),
+                        grant_id,
+                        caller,
+                    ),
+                    (grant.approvals, required,),
+                );
+
                 if grant.approvals >= required {
                     Self::execute_grant(&env, &grant);
+                    env.events().publish(
+                        (
+                            symbol_short!("GRNTEXEC"),
+                            grant.id,
+                            grant.recipient,
+                            grant.token_address,
+                        ),
+                        (grant.amount,),
+                    );
                 }
 
                 env.storage().instance().set(&GRANTS, &pending);
