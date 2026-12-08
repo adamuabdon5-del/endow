@@ -106,7 +106,7 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
         </Button>
         <Button variant="protocol" className="w-full" style={{ justifyContent: "center" }} onClick={onManageAdvisors}>
           <Users size={16} aria-hidden="true" />
-          Advisors
+          Advisors &amp; Settings
         </Button>
         <Button variant="primary" className="w-full" style={{ justifyContent: "center" }} onClick={onRecommendGrant} disabled={paused}>
           <HeartHandshake size={16} aria-hidden="true" />
