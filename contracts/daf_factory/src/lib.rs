@@ -1,7 +1,7 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contractimpl, symbol_short, Address, BytesN, ContractExecutable, Env, IntoVal, String,
-    Symbol, Vec,
+    contract, contractimpl, symbol_short, Address, BytesN, ContractExecutable, Env, IntoVal,
+    String, Symbol, Vec,
 };
 
 const ADMIN: Symbol = symbol_short!("ADMIN");
