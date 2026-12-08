@@ -114,6 +114,7 @@ impl DafFund {
         }
 
         env.storage().instance().set(&REQUIRED_APPROVALS, &threshold);
+        env.events().publish((symbol_short!("THRESHUPD"),), (threshold,));
     }
 
     /// Add a co-advisor to the fund (multi-sig support). Only the donor can add advisors.
