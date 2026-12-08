@@ -2,9 +2,23 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::Address as _,
-    Address, Env, String,
+    testutils::{Address as _, Events as _},
+    Address, Env, IntoVal, String, Symbol,
 };
+
+fn events_with_topic(env: &Env, topic: Symbol) -> Vec<soroban_sdk::Event> {
+    env.events()
+        .all()
+        .iter()
+        .filter(|e| {
+            e.topics
+                .first()
+                .map(|t| *t == topic.into_val(env))
+                .unwrap_or(false)
+        })
+        .cloned()
+        .collect()
+}
 
 fn setup_factory(env: &Env) -> (Address, DafFactoryClient<'_>) {
     let contract_id = env.register(DafFactory, ());
@@ -131,4 +145,17 @@ fn test_create_fund_without_wasm_hash() {
     let salt = soroban_sdk::BytesN::from_array(&env, &[0u8; 32]);
 
     client.create_fund(&donor, &fund_name, &salt);
+}
+
+#[test]
+fn test_initialize_emits_event() {
+    let env = Env::default();
+    let (admin, _client) = setup_factory(&env);
+
+    let init_events = events_with_topic(&env, symbol_short!("INIT"));
+    assert_eq!(init_events.len(), 1);
+
+    let event = init_events.get(0).unwrap();
+    assert_eq!(event.topics.len(), 1);
+    assert_eq!(event.data, admin.into_val(&env));
 }
