@@ -1,18 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Button, Status, Field, useToast } from "@/components/ui";
 import { useWallet } from "@/lib/WalletContext";
 import { recommendGrant } from "@/lib/hooks";
 import { isValidStellarAddress } from "@/lib/contracts";
 import { tokenContractId } from "@/lib/contracts";
-import type { Nonprofit } from "@/lib/stellar";
-import type { DAFund } from "@/lib/stellar";
+import { MOCK_NONPROFITS } from "@/lib/stellar";
+import type { Nonprofit, DAFund } from "@/lib/stellar";
 
 interface GrantModalProps {
   isOpen: boolean;
   onClose: () => void;
-  nonprofit: Nonprofit | null;
+  /** Optional nonprofit prefilled when the modal is opened from the directory. */
+  nonprofit?: Nonprofit | null;
   fund: DAFund | null;
   funds: DAFund[];
   onFundChange: (fund: DAFund) => void;
@@ -29,10 +30,27 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
   const [error, setError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
 
+  // Recipient selection state
+  const [selectedRecipient, setSelectedRecipient] = useState<Nonprofit | null>(null);
+  const [addressError, setAddressError] = useState<string | null>(null);
+
+  // Reset / prefill the recipient whenever the modal (re)opens so that
+  // opening from FundCard starts clean, while opening from
+  // NonprofitsSection prefills the chosen nonprofit.
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedRecipient(nonprofit ?? null);
+      setAddressError(null);
+    }
+  }, [isOpen, nonprofit]);
+
+  const effectiveRecipient = selectedRecipient ?? nonprofit ?? null;
+
   const close = () => {
     onClose();
     setError(null);
     setAmountError(null);
+    setAddressError(null);
   };
 
   const validate = (): boolean => {
@@ -53,7 +71,7 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       setError("Memo must be 256 characters or less");
       return false;
     }
-    if (nonprofit && !isValidStellarAddress(nonprofit.stellarAddress)) {
+    if (effectiveRecipient && !isValidStellarAddress(effectiveRecipient.stellarAddress)) {
       setError("Nonprofit Stellar address is a placeholder — set a real G... address first");
       return false;
     }
@@ -69,7 +87,7 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nonprofit || !fund) {
+    if (!effectiveRecipient || !fund) {
       setError("Select a fund and recipient first");
       return;
     }
@@ -85,12 +103,12 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       const { grantId, txHash } = await recommendGrant(
         address,
         fund.id,
-        nonprofit.stellarAddress,
+        effectiveRecipient.stellarAddress,
         amount,
-        memo || `Grant to ${nonprofit.name}`,
+        memo || `Grant to ${effectiveRecipient.name}`,
         asset
       );
-      toast.success(`Grant #${grantId} recommended`, `${amount} ${asset} → ${nonprofit.name}`, txHash);
+      toast.success(`Grant #${grantId} recommended`, `${amount} ${asset} → ${effectiveRecipient.name}`, txHash);
       setAmount("");
       setMemo("");
       onSuccess();
@@ -109,7 +127,7 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
       isOpen={isOpen}
       onClose={close}
       title="Recommend a Grant"
-      subtitle={nonprofit ? `Recipient: ${nonprofit.name}` : undefined}
+      subtitle={effectiveRecipient ? `Recipient: ${effectiveRecipient.name}` : undefined}
     >
       <form onSubmit={handleSubmit} noValidate>
         {funds.length > 1 && (
@@ -130,6 +148,27 @@ export function GrantModal({ isOpen, onClose, nonprofit, fund, funds, onFundChan
             </select>
           </Field>
         )}
+
+        <Field label="Recipient" htmlFor="grant-recipient" error={addressError}>
+          <select
+            id="grant-recipient"
+            className="input"
+            value={selectedRecipient?.id ?? nonprofit?.id ?? ""}
+            onChange={(e) => {
+              const np = MOCK_NONPROFITS.find((n) => n.id === e.target.value) ?? null;
+              setSelectedRecipient(np);
+              setAddressError(null);
+            }}
+            disabled={submitting}
+          >
+            <option value="">— Select a nonprofit —</option>
+            {MOCK_NONPROFITS.map((np) => (
+              <option key={np.id} value={np.id}>
+                {np.name}{np.verified501c3 ? " ✓" : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
 
         <div style={{ marginBottom: "var(--space-md)" }}>
           <span style={{ display: "block", fontSize: "0.85rem", fontWeight: 500, color: "var(--text-muted)", marginBottom: "var(--space-sm)" }}>
