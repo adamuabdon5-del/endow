@@ -37,6 +37,8 @@ export default function Home() {
   const [showManageAdvisors, setShowManageAdvisors] = useState(false);
   const [showPendingGrants, setShowPendingGrants] = useState(false);
 
+  const { data: selectedFundAdvisors } = useFundAdvisors(selectedFund?.id ?? null);
+
   const [verifyingNonprofit, setVerifyingNonprofit] = useState<string | null>(null);
   const [verificationResults, setVerificationResults] = useState<Record<string, NonprofitVerification>>({});
 
