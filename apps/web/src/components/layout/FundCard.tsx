@@ -87,7 +87,7 @@ export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecomme
         </Button>
       </div>
 
-      {isOwner && (
+      {isAdvisor && (
         <Button
           variant="secondary"
           style={{ width: "100%", marginTop: "var(--space-sm)", justifyContent: "center" }}
