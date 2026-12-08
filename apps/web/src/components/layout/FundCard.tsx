@@ -18,6 +18,7 @@ interface FundCardProps {
 }
 
 export function FundCard({ fund, isOwner, onDeposit, onManageAdvisors, onRecommendGrant, onReviewGrants }: FundCardProps) {
+  const { connected, address } = useWallet();
   const { data: details } = useFundDetails(fund.id);
 
   const xlm = details?.balances.xlm ?? fund.balanceXLM;
