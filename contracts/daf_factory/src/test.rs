@@ -276,3 +276,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: register_fund_internal persists (donor, addr, name) in FUNDS Vec.
 // reviewed: get_all_funds returns Vec<(Address, Address, String)> from instance storage.
 // reviewed: get_funds_by_donor filters Vec by matching fund.0 == donor.
+// reviewed: FUNDCR8 topic encoded by symbol_short! as 64-bit base-32 integer.
