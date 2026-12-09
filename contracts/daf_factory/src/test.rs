@@ -171,3 +171,10 @@ fn test_set_fund_wasm_hash_non_admin_fails() {
     let wasm_hash = soroban_sdk::BytesN::from_array(&env2, &[0x01u8; 32]);
     client2.set_fund_wasm_hash(&wasm_hash);
 }
+#[test]
+#[should_panic(expected = "Fund WASM hash not set")]
+fn test_get_fund_wasm_hash_before_set_panics() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    client.get_fund_wasm_hash();
+}
