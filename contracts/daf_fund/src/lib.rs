@@ -424,6 +424,10 @@ impl DafFund {
                     panic!("Grant already executed");
                 }
 
+                if grant.cancelled {
+                    panic!("Grant was cancelled");
+                }
+
                 if Self::already_approved(&grant.approvers, &caller) {
                     panic!("Caller already approved this grant");
                 }
