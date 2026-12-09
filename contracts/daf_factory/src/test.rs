@@ -99,3 +99,12 @@ fn test_create_fund_without_wasm_hash() {
     let salt = soroban_sdk::BytesN::from_array(&env, &[0u8; 32]);
     client.create_fund(&donor, &fund_name, &salt);
 }
+#[test]
+fn test_initialize_emits_event() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![&env, (client.address.clone(), (symbol_short!("INIT"),).into_val(&env), (admin,).into_val(&env))],
+    );
+}
