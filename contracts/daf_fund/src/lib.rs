@@ -476,6 +476,18 @@ impl DafFund {
         panic!("Grant not found");
     }
 
+    pub fn cancel_grant(env: Env, caller: Address, grant_id: u64) {
+        caller.require_auth();
+
+        let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
+
+        if caller != donor && !Self::is_advisor(&env, &caller) {
+            panic!("Only the primary donor or an authorized advisor can cancel grants");
+        }
+
+        panic!("Grant not found");
+    }
+
     /// Get all pending (not yet executed and not cancelled) grants.
     pub fn get_pending_grants(env: Env) -> Vec<PendingGrant> {
         let pending: Vec<PendingGrant> = env
