@@ -740,5 +740,5 @@ fn test_cancel_executed_grant_panics() {
     let grants = client.get_grants();
     assert_eq!(grants.get(0).unwrap().executed, true);
 
-    // __T8__
+    client.cancel_grant(&donor, &grant_id);
 }
