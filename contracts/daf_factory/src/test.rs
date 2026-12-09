@@ -280,3 +280,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: WASMUPDT data payload is (admin, wasm_hash).
 // reviewed: FUNDREG topics are (FUNDREG, donor, fund_address); data is (fund_name,).
 // reviewed: WASM_HASH stored in instance storage under symbol_short!(WASMHASH) key.
+// reviewed: get_fund_wasm_hash panics with 'Fund WASM hash not set' when WASM_HASH absent.
