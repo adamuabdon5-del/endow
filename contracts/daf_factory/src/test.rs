@@ -275,3 +275,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: DafFund::init invoked via env.invoke_contract after deployment.
 // reviewed: register_fund_internal persists (donor, addr, name) in FUNDS Vec.
 // reviewed: get_all_funds returns Vec<(Address, Address, String)> from instance storage.
+// reviewed: get_funds_by_donor filters Vec by matching fund.0 == donor.
