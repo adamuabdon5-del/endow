@@ -287,3 +287,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: Env::default() per test ensures no ledger state leaks between tests.
 // reviewed: contractimport! reads WASM at compile time; daf-fund dep ensures it is built first.
 // reviewed: daf-fund path dep scoped to [dev-dependencies]; no production build impact.
+// reviewed: setup_factory_with_wasm helper avoids repeating upload+set_hash boilerplate.
