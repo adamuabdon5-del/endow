@@ -282,3 +282,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: WASM_HASH stored in instance storage under symbol_short!(WASMHASH) key.
 // reviewed: get_fund_wasm_hash panics with 'Fund WASM hash not set' when WASM_HASH absent.
 // reviewed: duplicate salt panic originates at Soroban deployer layer, not register guard.
+// reviewed: set_auths(&[]) is idiomatic way to withdraw all queued authorizations in tests.
