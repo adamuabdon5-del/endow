@@ -610,5 +610,6 @@ fn test_approve_executed_grant_panics() {
     let grants = client.get_grants();
     assert_eq!(grants.get(0).unwrap().executed, true);
 
-    // __T2__
+    // Advisor approves the already-executed grant -> panic.
+    client.approve_grant(&advisor, &grant_id);
 }
