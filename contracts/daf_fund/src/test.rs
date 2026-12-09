@@ -634,5 +634,20 @@ fn test_cancel_grant_by_donor() {
     let memo = String::from_str(&env, "Grant to cancel");
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
 
-    // __T3__
+    client.cancel_grant(&donor, &grant_id);
+
+    // Cancelled grant is hidden from pending...
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 0);
+
+    // ...but preserved in history with cancelled = true.
+    let grants = client.get_grants();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.get(0).unwrap().cancelled, true);
+    assert_eq!(grants.get(0).unwrap().executed, false);
+
+    // No tokens left the fund.
+    let token_client = soroban_sdk::token::Client::new(&env, &token);
+    assert_eq!(token_client.balance(&recipient), 0i128);
+    assert_eq!(token_client.balance(&_id), 1000i128);
 }
