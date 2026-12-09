@@ -557,5 +557,18 @@ fn test_threshold_lowered_with_open_pending_grant() {
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
     assert_eq!(grant_id, 0u64);
 
-    // __STEP2__
+    // Donor lowers the threshold to 1 while the grant is still open.
+    client.set_required_approvals(&1u32);
+
+    // The stored flag, not the (mutable) threshold, drives execution state.
+    let grants = client.get_grants();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.get(0).unwrap().executed, false);
+    assert_eq!(grants.get(0).unwrap().cancelled, false);
+
+    // The grant is still visible as pending instead of being hidden.
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 1);
+
+    // __STEP3__
 }
