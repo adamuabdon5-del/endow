@@ -6,6 +6,13 @@ use soroban_sdk::{
     Address, Env, IntoVal, String,
 };
 
+// Import the DafFund contract WASM for end-to-end deployment tests.
+mod daf_fund_wasm {
+    soroban_sdk::contractimport!(
+        file = "../../target/wasm32-unknown-unknown/release/daf_fund.wasm"
+    );
+}
+
 fn setup_factory(env: &Env) -> (Address, DafFactoryClient<'_>) {
     let contract_id = env.register(DafFactory, ());
     let client = DafFactoryClient::new(env, &contract_id);
