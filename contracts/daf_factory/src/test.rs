@@ -125,3 +125,19 @@ fn test_register_fund_emits_event() {
         ]
     );
 }
+#[test]
+fn test_set_wasm_hash_emits_event() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+    let wasm_hash = soroban_sdk::BytesN::from_array(&env, &[7u8; 32]);
+    client.set_fund_wasm_hash(&wasm_hash);
+    assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![
+            &env,
+            (client.address.clone(), (symbol_short!("INIT"),).into_val(&env), (admin.clone(),).into_val(&env)),
+            (client.address.clone(), (symbol_short!("WASMUPDT"),).into_val(&env), (admin, wasm_hash).into_val(&env)),
+        ]
+    );
+}
