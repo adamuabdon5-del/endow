@@ -376,7 +376,7 @@ impl DafFund {
                 (
                     symbol_short!("GRNTEXEC"),
                     grant_id,
-                    recipient,
+                    grant.recipient.clone(),
                     token_address,
                 ),
                 (amount,),
