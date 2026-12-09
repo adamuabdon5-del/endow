@@ -227,3 +227,15 @@ fn test_create_fund_multiple_donors() {
     assert_eq!(client.get_funds_by_donor(&donor_a).len(), 1);
     assert_eq!(client.get_funds_by_donor(&donor_b).len(), 1);
 }
+#[test]
+fn test_create_fund_same_donor_multiple_funds() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor = Address::generate(&env);
+    for (i, salt_byte) in [20u8, 21u8, 22u8].iter().enumerate() {
+        let name = match i { 0=>"Fund One", 1=>"Fund Two", _=>"Fund Three" };
+        client.create_fund(&donor, &String::from_str(&env, name), &soroban_sdk::BytesN::from_array(&env, &[*salt_byte; 32]));
+    }
+    assert_eq!(client.get_all_funds().len(), 3);
+    assert_eq!(client.get_funds_by_donor(&donor).len(), 3);
+}
