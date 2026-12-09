@@ -685,3 +685,20 @@ fn test_cancel_grant_unauthorized() {
     let outsider = Address::generate(&env);
     client.cancel_grant(&outsider, &grant_id);
 }
+#[test]
+#[should_panic(expected = "Grant was cancelled")]
+fn test_approve_cancelled_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Cancelled grant");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // __T6__
+}
