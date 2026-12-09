@@ -239,3 +239,13 @@ fn test_create_fund_same_donor_multiple_funds() {
     assert_eq!(client.get_all_funds().len(), 3);
     assert_eq!(client.get_funds_by_donor(&donor).len(), 3);
 }
+#[test]
+#[should_panic]
+fn test_create_fund_duplicate_salt_panics() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor = Address::generate(&env);
+    let salt = soroban_sdk::BytesN::from_array(&env, &[99u8; 32]);
+    client.create_fund(&donor, &String::from_str(&env, "First"),  &salt);
+    client.create_fund(&donor, &String::from_str(&env, "Second"), &salt);
+}
