@@ -704,3 +704,16 @@ fn test_approve_cancelled_grant_panics() {
 
     client.approve_grant(&advisor, &grant_id);
 }
+#[test]
+#[should_panic(expected = "Grant already cancelled")]
+fn test_cancel_grant_twice_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Double cancel");
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // __T7__
+}
