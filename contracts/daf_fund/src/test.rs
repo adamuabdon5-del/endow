@@ -718,3 +718,27 @@ fn test_cancel_grant_twice_panics() {
     client.cancel_grant(&donor, &grant_id);
     client.cancel_grant(&donor, &grant_id);
 }
+#[test]
+#[should_panic(expected = "Grant already executed")]
+fn test_cancel_executed_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    let memo = String::from_str(&env, "Executed grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // Executed immediately (single advisor).
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    // __T8__
+}
