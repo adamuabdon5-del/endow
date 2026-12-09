@@ -447,6 +447,7 @@ impl DafFund {
 
                 if grant.approvals >= required {
                     Self::execute_grant(&env, &grant);
+                    grant.executed = true;
                     env.events().publish(
                         (
                             symbol_short!("GRNTEXEC"),
