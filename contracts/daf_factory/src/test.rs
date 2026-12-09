@@ -89,3 +89,13 @@ fn test_register_fund_same_donor_multiple_funds() {
     let other = Address::generate(&env);
     assert_eq!(client.get_funds_by_donor(&other).len(), 0);
 }
+#[test]
+#[should_panic(expected = "Fund WASM hash not set")]
+fn test_create_fund_without_wasm_hash() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let donor = Address::generate(&env);
+    let fund_name = String::from_str(&env, "New Fund");
+    let salt = soroban_sdk::BytesN::from_array(&env, &[0u8; 32]);
+    client.create_fund(&donor, &fund_name, &salt);
+}
