@@ -715,5 +715,6 @@ fn test_cancel_grant_twice_panics() {
 
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
 
-    // __T7__
+    client.cancel_grant(&donor, &grant_id);
+    client.cancel_grant(&donor, &grant_id);
 }
