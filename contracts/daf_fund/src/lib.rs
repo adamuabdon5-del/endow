@@ -487,6 +487,18 @@ impl DafFund {
             panic!("Only the primary donor or an authorized advisor can cancel grants");
         }
 
+        let mut pending: Vec<PendingGrant> = env
+            .storage()
+            .instance()
+            .get(&GRANTS)
+            .unwrap_or(Vec::new(&env));
+
+        for i in 0..pending.len() {
+            if pending.get(i).unwrap().id == grant_id {
+                let mut grant = pending.get(i).unwrap();
+            }
+        }
+
         panic!("Grant not found");
     }
 
