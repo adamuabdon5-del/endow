@@ -178,3 +178,11 @@ fn test_get_fund_wasm_hash_before_set_panics() {
     let (_admin, client) = setup_factory(&env);
     client.get_fund_wasm_hash();
 }
+// -- create_fund end-to-end WASM deployment tests --
+
+fn setup_factory_with_wasm(env: &Env) -> (Address, DafFactoryClient<'_>) {
+    let (admin, client) = setup_factory(env);
+    let wasm_hash = env.deployer().upload_contract_wasm(daf_fund_wasm::WASM);
+    client.set_fund_wasm_hash(&wasm_hash);
+    (admin, client)
+}
