@@ -291,3 +291,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: test_create_fund_deploys_and_registers exercises all 5 steps of create_fund.
 // reviewed: test_create_fund_multiple_donors confirms salt isolation across different donors.
 // reviewed: test_create_fund_same_donor_multiple_funds confirms donor multi-fund support.
+// reviewed: test_create_fund_emits_fundcr8_event uses any() to tolerate variable event count.
