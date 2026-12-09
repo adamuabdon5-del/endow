@@ -507,6 +507,15 @@ impl DafFund {
 
                 grant.cancelled = true;
                 pending.set(i, grant);
+
+                env.events().publish(
+                    (
+                        symbol_short!("GRNTCNCL"),
+                        grant_id,
+                        caller,
+                    ),
+                    (),
+                );
             }
         }
 
