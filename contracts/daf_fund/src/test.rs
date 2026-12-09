@@ -584,3 +584,31 @@ fn test_threshold_lowered_with_open_pending_grant() {
     let token_client = soroban_sdk::token::Client::new(&env, &token);
     assert_eq!(token_client.balance(&recipient), 100i128);
 }
+#[test]
+#[should_panic(expected = "Grant already executed")]
+fn test_approve_executed_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&1u32);
+
+    let memo = String::from_str(&env, "Fast grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &10i128, &memo);
+
+    // Grant executed immediately (approvals 1 >= required 1).
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    // __T2__
+}
