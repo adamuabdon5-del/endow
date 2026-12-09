@@ -201,3 +201,17 @@ fn test_create_fund_deploys_and_registers() {
     assert_eq!(reg_addr, fund_address);
     assert_eq!(reg_name, fund_name);
 }
+#[test]
+fn test_create_fund_appears_in_get_funds_by_donor() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor = Address::generate(&env);
+    let fund_name = String::from_str(&env, "Donor Fund");
+    let salt = soroban_sdk::BytesN::from_array(&env, &[2u8; 32]);
+    let fund_address = client.create_fund(&donor, &fund_name, &salt);
+    let by_donor = client.get_funds_by_donor(&donor);
+    assert_eq!(by_donor.len(), 1);
+    assert_eq!(by_donor.get(0).unwrap().1, fund_address);
+    let other = Address::generate(&env);
+    assert_eq!(client.get_funds_by_donor(&other).len(), 0);
+}
