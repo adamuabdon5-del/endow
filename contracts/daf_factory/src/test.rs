@@ -283,3 +283,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: get_fund_wasm_hash panics with 'Fund WASM hash not set' when WASM_HASH absent.
 // reviewed: duplicate salt panic originates at Soroban deployer layer, not register guard.
 // reviewed: set_auths(&[]) is idiomatic way to withdraw all queued authorizations in tests.
+// reviewed: BytesN<32> salt values 1,2,10,11,20,21,22,55,99 are all distinct across tests.
