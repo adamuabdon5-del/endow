@@ -215,3 +215,15 @@ fn test_create_fund_appears_in_get_funds_by_donor() {
     let other = Address::generate(&env);
     assert_eq!(client.get_funds_by_donor(&other).len(), 0);
 }
+#[test]
+fn test_create_fund_multiple_donors() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor_a = Address::generate(&env);
+    let donor_b = Address::generate(&env);
+    client.create_fund(&donor_a, &String::from_str(&env, "Alpha Fund"), &soroban_sdk::BytesN::from_array(&env, &[10u8; 32]));
+    client.create_fund(&donor_b, &String::from_str(&env, "Beta Fund"),  &soroban_sdk::BytesN::from_array(&env, &[11u8; 32]));
+    assert_eq!(client.get_all_funds().len(), 2);
+    assert_eq!(client.get_funds_by_donor(&donor_a).len(), 1);
+    assert_eq!(client.get_funds_by_donor(&donor_b).len(), 1);
+}
