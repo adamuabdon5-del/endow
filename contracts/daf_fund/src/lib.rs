@@ -504,6 +504,9 @@ impl DafFund {
                 if grant.cancelled {
                     panic!("Grant already cancelled");
                 }
+
+                grant.cancelled = true;
+                pending.set(i, grant);
             }
         }
 
