@@ -39,3 +39,14 @@ fn test_register_fund() {
     assert_eq!(all_funds.get(0).unwrap().0, donor);
     assert_eq!(all_funds.get(0).unwrap().1, fund_address);
 }
+#[test]
+#[should_panic(expected = "Fund already registered")]
+fn test_register_fund_duplicate() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let donor = Address::generate(&env);
+    let fund_address = Address::generate(&env);
+    let fund_name = String::from_str(&env, "My First DAF");
+    client.register_fund(&donor, &fund_address, &fund_name);
+    client.register_fund(&donor, &fund_address, &fund_name);
+}
