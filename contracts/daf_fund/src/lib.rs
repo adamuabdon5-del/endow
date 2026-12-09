@@ -476,7 +476,7 @@ impl DafFund {
         panic!("Grant not found");
     }
 
-    /// Get all pending (not yet fully approved) grants.
+    /// Get all pending (not yet executed and not cancelled) grants.
     pub fn get_pending_grants(env: Env) -> Vec<PendingGrant> {
         let pending: Vec<PendingGrant> = env
             .storage()
