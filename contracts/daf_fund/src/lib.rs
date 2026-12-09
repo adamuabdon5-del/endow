@@ -516,6 +516,9 @@ impl DafFund {
                     ),
                     (),
                 );
+
+                env.storage().instance().set(&GRANTS, &pending);
+                return;
             }
         }
 
