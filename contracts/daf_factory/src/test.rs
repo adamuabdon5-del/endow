@@ -249,3 +249,20 @@ fn test_create_fund_duplicate_salt_panics() {
     client.create_fund(&donor, &String::from_str(&env, "First"),  &salt);
     client.create_fund(&donor, &String::from_str(&env, "Second"), &salt);
 }
+#[test]
+fn test_create_fund_emits_fundcr8_event() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor = Address::generate(&env);
+    let fund_name = String::from_str(&env, "Event Fund");
+    let salt = soroban_sdk::BytesN::from_array(&env, &[55u8; 32]);
+    let fund_address = client.create_fund(&donor, &fund_name, &salt);
+    let factory_events: soroban_sdk::Vec<_> = env.events().all().filter_by_contract(&client.address);
+    let found = factory_events.iter().any(|(_, topics, _)| {
+        if let Ok(sym) = topics.get(0).unwrap().try_into_val::<_, soroban_sdk::Symbol>(&env) {
+            sym == soroban_sdk::symbol_short!("FUNDCR8")
+        } else { false }
+    });
+    assert!(found, "FUNDCR8 event should have been emitted");
+    let _ = fund_address;
+}
