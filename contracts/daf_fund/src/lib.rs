@@ -485,11 +485,6 @@ impl DafFund {
             .unwrap_or(Vec::new(&env));
 
         let mut result: Vec<PendingGrant> = Vec::new(&env);
-        let required: u32 = env
-            .storage()
-            .instance()
-            .get(&REQUIRED_APPROVALS)
-            .unwrap_or(1u32);
         for grant in pending.iter() {
             if grant.approvals < required {
                 result.push_back(grant);
