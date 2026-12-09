@@ -277,3 +277,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: get_all_funds returns Vec<(Address, Address, String)> from instance storage.
 // reviewed: get_funds_by_donor filters Vec by matching fund.0 == donor.
 // reviewed: FUNDCR8 topic encoded by symbol_short! as 64-bit base-32 integer.
+// reviewed: WASMUPDT data payload is (admin, wasm_hash).
