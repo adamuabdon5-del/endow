@@ -421,7 +421,7 @@ impl DafFund {
                 let mut grant = pending.get(i).unwrap();
 
                 if grant.executed {
-                    panic!("Grant already executed or fully approved");
+                    panic!("Grant already executed");
                 }
 
                 if Self::already_approved(&grant.approvers, &caller) {
