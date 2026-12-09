@@ -496,6 +496,14 @@ impl DafFund {
         for i in 0..pending.len() {
             if pending.get(i).unwrap().id == grant_id {
                 let mut grant = pending.get(i).unwrap();
+
+                if grant.executed {
+                    panic!("Grant already executed");
+                }
+
+                if grant.cancelled {
+                    panic!("Grant already cancelled");
+                }
             }
         }
 
