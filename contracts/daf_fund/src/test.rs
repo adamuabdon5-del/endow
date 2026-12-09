@@ -748,5 +748,5 @@ fn test_cancel_nonexistent_grant_panics() {
     let env = Env::default();
     let (_id, donor, client) = setup_fund(&env);
 
-    // __T9__
+    client.cancel_grant(&donor, &99u64);
 }
