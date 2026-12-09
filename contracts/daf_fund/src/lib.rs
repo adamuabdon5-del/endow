@@ -369,6 +369,7 @@ impl DafFund {
             (amount, memo,),
         );
 
+        let mut grant = grant;
         if grant.approvals >= required {
             Self::execute_grant(&env, &grant);
             env.events().publish(
