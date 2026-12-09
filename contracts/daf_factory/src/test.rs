@@ -270,3 +270,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: existing tests unchanged; new tests appended below original block.
 // reviewed: salt uniqueness guarantees deterministic addresses per (deployer, salt) pair.
 // reviewed: mock_all_auths() satisfies require_auth() for factory and cross-contract DafFund::init.
+// reviewed: upload_contract_wasm returns BytesN<32> SHA-256 hash of the WASM bytes.
