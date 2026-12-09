@@ -158,3 +158,16 @@ fn test_set_and_get_fund_wasm_hash() {
     client.set_fund_wasm_hash(&wasm_hash);
     assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
 }
+#[test]
+#[should_panic]
+fn test_set_fund_wasm_hash_non_admin_fails() {
+    let env2 = Env::default();
+    let contract_id2 = env2.register(DafFactory, ());
+    let client2 = DafFactoryClient::new(&env2, &contract_id2);
+    let admin2 = Address::generate(&env2);
+    env2.mock_all_auths();
+    client2.initialize(&admin2);
+    env2.set_auths(&[]);
+    let wasm_hash = soroban_sdk::BytesN::from_array(&env2, &[0x01u8; 32]);
+    client2.set_fund_wasm_hash(&wasm_hash);
+}
