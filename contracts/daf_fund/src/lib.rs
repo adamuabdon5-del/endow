@@ -486,7 +486,7 @@ impl DafFund {
 
         let mut result: Vec<PendingGrant> = Vec::new(&env);
         for grant in pending.iter() {
-            if grant.approvals < required {
+            if !grant.executed && !grant.cancelled {
                 result.push_back(grant);
             }
         }
