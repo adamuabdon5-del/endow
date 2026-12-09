@@ -420,7 +420,7 @@ impl DafFund {
             if pending.get(i).unwrap().id == grant_id {
                 let mut grant = pending.get(i).unwrap();
 
-                if grant.approvals >= required {
+                if grant.executed {
                     panic!("Grant already executed or fully approved");
                 }
 
