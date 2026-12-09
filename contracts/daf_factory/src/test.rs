@@ -26,3 +26,16 @@ fn test_initialize_only_once() {
     let (admin, client) = setup_factory(&env);
     client.initialize(&admin);
 }
+#[test]
+fn test_register_fund() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let donor = Address::generate(&env);
+    let fund_address = Address::generate(&env);
+    let fund_name = String::from_str(&env, "My First DAF");
+    client.register_fund(&donor, &fund_address, &fund_name);
+    let all_funds = client.get_all_funds();
+    assert_eq!(all_funds.len(), 1);
+    assert_eq!(all_funds.get(0).unwrap().0, donor);
+    assert_eq!(all_funds.get(0).unwrap().1, fund_address);
+}
