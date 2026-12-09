@@ -279,3 +279,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: FUNDCR8 topic encoded by symbol_short! as 64-bit base-32 integer.
 // reviewed: WASMUPDT data payload is (admin, wasm_hash).
 // reviewed: FUNDREG topics are (FUNDREG, donor, fund_address); data is (fund_name,).
+// reviewed: WASM_HASH stored in instance storage under symbol_short!(WASMHASH) key.
