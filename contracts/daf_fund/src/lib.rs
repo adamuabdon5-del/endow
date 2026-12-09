@@ -493,7 +493,7 @@ impl DafFund {
         result
     }
 
-    /// Get full grant history (pending and executed).
+    /// Get full grant history (pending, executed, and cancelled).
     pub fn get_grants(env: Env) -> Vec<GrantRecommendation> {
         let pending: Vec<PendingGrant> = env
             .storage()
