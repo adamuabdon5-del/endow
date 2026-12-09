@@ -19,3 +19,10 @@ fn test_initialize() {
     let env = Env::default();
     let (_admin, _client) = setup_factory(&env);
 }
+#[test]
+#[should_panic(expected = "Already initialized")]
+fn test_initialize_only_once() {
+    let env = Env::default();
+    let (admin, client) = setup_factory(&env);
+    client.initialize(&admin);
+}
