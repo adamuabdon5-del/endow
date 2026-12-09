@@ -530,3 +530,7 @@ fn test_single_advisor_grant_executes_immediately_with_events() {
         ]
     );
 }
+
+// ---------------------------------------------------------------------------
+// Explicit executed/cancelled state tests (issue #7)
+// ---------------------------------------------------------------------------
