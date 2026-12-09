@@ -682,5 +682,6 @@ fn test_cancel_grant_unauthorized() {
 
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
 
-    // __T5__
+    let outsider = Address::generate(&env);
+    client.cancel_grant(&outsider, &grant_id);
 }
