@@ -50,3 +50,10 @@ fn test_register_fund_duplicate() {
     client.register_fund(&donor, &fund_address, &fund_name);
     client.register_fund(&donor, &fund_address, &fund_name);
 }
+#[test]
+fn test_get_all_funds_empty() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let all_funds = client.get_all_funds();
+    assert_eq!(all_funds.len(), 0);
+}
