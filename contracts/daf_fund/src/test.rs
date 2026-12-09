@@ -700,5 +700,7 @@ fn test_approve_cancelled_grant_panics() {
 
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
 
-    // __T6__
+    client.cancel_grant(&donor, &grant_id);
+
+    client.approve_grant(&advisor, &grant_id);
 }
