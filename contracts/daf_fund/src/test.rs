@@ -570,5 +570,17 @@ fn test_threshold_lowered_with_open_pending_grant() {
     let pending = client.get_pending_grants();
     assert_eq!(pending.len(), 1);
 
-    // __STEP3__
+    // The grant is no longer stranded: an advisor approval executes it.
+    client.approve_grant(&advisor, &grant_id);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+    assert_eq!(grants.get(0).unwrap().cancelled, false);
+
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 0);
+
+    // Funds actually moved.
+    let token_client = soroban_sdk::token::Client::new(&env, &token);
+    assert_eq!(token_client.balance(&recipient), 100i128);
 }
