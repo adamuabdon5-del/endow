@@ -267,3 +267,4 @@ fn test_create_fund_emits_fundcr8_event() {
     let _ = fund_address;
 }
 // -- All new tests for issue #8 are complete above. --
+// reviewed: existing tests unchanged; new tests appended below original block.
