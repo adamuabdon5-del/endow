@@ -290,3 +290,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: setup_factory_with_wasm helper avoids repeating upload+set_hash boilerplate.
 // reviewed: test_create_fund_deploys_and_registers exercises all 5 steps of create_fund.
 // reviewed: test_create_fund_multiple_donors confirms salt isolation across different donors.
+// reviewed: test_create_fund_same_donor_multiple_funds confirms donor multi-fund support.
