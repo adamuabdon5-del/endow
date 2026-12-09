@@ -266,3 +266,4 @@ fn test_create_fund_emits_fundcr8_event() {
     assert!(found, "FUNDCR8 event should have been emitted");
     let _ = fund_address;
 }
+// -- All new tests for issue #8 are complete above. --
