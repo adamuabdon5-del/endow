@@ -186,3 +186,18 @@ fn setup_factory_with_wasm(env: &Env) -> (Address, DafFactoryClient<'_>) {
     client.set_fund_wasm_hash(&wasm_hash);
     (admin, client)
 }
+#[test]
+fn test_create_fund_deploys_and_registers() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory_with_wasm(&env);
+    let donor = Address::generate(&env);
+    let fund_name = String::from_str(&env, "E2E Fund");
+    let salt = soroban_sdk::BytesN::from_array(&env, &[1u8; 32]);
+    let fund_address = client.create_fund(&donor, &fund_name, &salt);
+    let all_funds = client.get_all_funds();
+    assert_eq!(all_funds.len(), 1);
+    let (reg_donor, reg_addr, reg_name) = all_funds.get(0).unwrap();
+    assert_eq!(reg_donor, donor);
+    assert_eq!(reg_addr, fund_address);
+    assert_eq!(reg_name, fund_name);
+}
