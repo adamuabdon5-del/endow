@@ -57,3 +57,17 @@ fn test_get_all_funds_empty() {
     let all_funds = client.get_all_funds();
     assert_eq!(all_funds.len(), 0);
 }
+#[test]
+fn test_register_multiple_funds() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    for i in 0..5 {
+        let donor = Address::generate(&env);
+        let fund_address = Address::generate(&env);
+        let name = match i { 0=>"DAF 0", 1=>"DAF 1", 2=>"DAF 2", 3=>"DAF 3", _=>"DAF 4" };
+        let fund_name = String::from_str(&env, name);
+        client.register_fund(&donor, &fund_address, &fund_name);
+    }
+    let all_funds = client.get_all_funds();
+    assert_eq!(all_funds.len(), 5);
+}
