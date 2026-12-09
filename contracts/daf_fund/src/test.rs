@@ -613,3 +613,26 @@ fn test_approve_executed_grant_panics() {
     // Advisor approves the already-executed grant -> panic.
     client.approve_grant(&advisor, &grant_id);
 }
+#[test]
+fn test_cancel_grant_by_donor() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let memo = String::from_str(&env, "Grant to cancel");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // __T3__
+}
