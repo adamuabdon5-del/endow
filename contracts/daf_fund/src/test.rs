@@ -671,3 +671,16 @@ fn test_cancel_grant_by_advisor() {
     let grants = client.get_grants();
     assert_eq!(grants.get(0).unwrap().cancelled, true);
 }
+#[test]
+#[should_panic(expected = "Only the primary donor or an authorized advisor can cancel grants")]
+fn test_cancel_grant_unauthorized() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Unauthorized cancel");
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // __T5__
+}
