@@ -12,3 +12,4 @@ soroban-sdk = { version = "28.0", features = [] }
 
 [dev-dependencies]
 soroban-sdk = { version = "28.0", features = ["testutils"] }
+daf-fund = { path = "../daf_fund" }
