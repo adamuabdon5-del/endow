@@ -24,6 +24,7 @@ pub struct PendingGrant {
     pub amount: i128,
     pub memo: String,
     pub token_address: Address,
+    pub executed: bool,
     pub approvals: u32,
     pub approvers: Vec<Address>,
     pub created_at: u64,
