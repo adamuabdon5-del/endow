@@ -148,3 +148,13 @@ fn test_set_wasm_hash_emits_event() {
         ]
     );
 }
+// -- set_fund_wasm_hash / get_fund_wasm_hash tests --
+
+#[test]
+fn test_set_and_get_fund_wasm_hash() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let wasm_hash = soroban_sdk::BytesN::from_array(&env, &[0xabu8; 32]);
+    client.set_fund_wasm_hash(&wasm_hash);
+    assert_eq!(client.get_fund_wasm_hash(), wasm_hash);
+}
