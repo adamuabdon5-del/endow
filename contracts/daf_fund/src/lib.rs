@@ -434,7 +434,6 @@ impl DafFund {
 
                 grant.approvers.push_back(caller.clone());
                 grant.approvals += 1;
-                pending.set(i, grant.clone());
 
                 env.events().publish(
                     (
