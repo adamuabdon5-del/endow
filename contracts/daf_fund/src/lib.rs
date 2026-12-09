@@ -476,6 +476,8 @@ impl DafFund {
         panic!("Grant not found");
     }
 
+    /// Cancel a pending, unexecuted grant. Restricted to the primary donor
+    /// or an authorized advisor. Cancelled grants can never be executed.
     pub fn cancel_grant(env: Env, caller: Address, grant_id: u64) {
         caller.require_auth();
 
