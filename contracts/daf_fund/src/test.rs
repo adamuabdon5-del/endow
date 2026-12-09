@@ -665,5 +665,9 @@ fn test_cancel_grant_by_advisor() {
 
     let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
 
-    // __T4__
+    // An authorized advisor (not the primary donor) may cancel.
+    client.cancel_grant(&advisor, &grant_id);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().cancelled, true);
 }
