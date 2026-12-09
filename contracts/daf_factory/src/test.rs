@@ -108,3 +108,20 @@ fn test_initialize_emits_event() {
         soroban_sdk::vec![&env, (client.address.clone(), (symbol_short!("INIT"),).into_val(&env), (admin,).into_val(&env))],
     );
 }
+#[test]
+fn test_register_fund_emits_event() {
+    let env = Env::default();
+    let (_admin, client) = setup_factory(&env);
+    let donor = Address::generate(&env);
+    let fund_address = Address::generate(&env);
+    let fund_name = String::from_str(&env, "My First DAF");
+    client.register_fund(&donor, &fund_address, &fund_name);
+    assert_eq!(
+        env.events().all().filter_by_contract(&client.address),
+        soroban_sdk::vec![
+            &env,
+            (client.address.clone(), (symbol_short!("INIT"),).into_val(&env), (_admin,).into_val(&env)),
+            (client.address.clone(), (symbol_short!("FUNDREG"), donor, fund_address).into_val(&env), (fund_name,).into_val(&env)),
+        ]
+    );
+}
