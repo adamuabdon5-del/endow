@@ -501,12 +501,6 @@ impl DafFund {
             .get(&GRANTS)
             .unwrap_or(Vec::new(&env));
 
-        let required: u32 = env
-            .storage()
-            .instance()
-            .get(&REQUIRED_APPROVALS)
-            .unwrap_or(1u32);
-
         let mut grants: Vec<GrantRecommendation> = Vec::new(&env);
         for grant in pending.iter() {
             grants.push_back(GrantRecommendation {
