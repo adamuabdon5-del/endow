@@ -509,7 +509,7 @@ impl DafFund {
                 amount: grant.amount,
                 memo: grant.memo.clone(),
                 token_address: grant.token_address.clone(),
-                executed: grant.approvals >= required,
+                executed: grant.executed,
                 approvals: grant.approvals,
                 created_at: grant.created_at,
             });
