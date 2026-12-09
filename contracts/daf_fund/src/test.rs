@@ -651,3 +651,19 @@ fn test_cancel_grant_by_donor() {
     assert_eq!(token_client.balance(&recipient), 0i128);
     assert_eq!(token_client.balance(&_id), 1000i128);
 }
+#[test]
+fn test_cancel_grant_by_advisor() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Advisor cancel");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // __T4__
+}
