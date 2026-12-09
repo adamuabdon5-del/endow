@@ -530,3 +530,223 @@ fn test_single_advisor_grant_executes_immediately_with_events() {
         ]
     );
 }
+
+// ---------------------------------------------------------------------------
+// Explicit executed/cancelled state tests (issue #7)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_threshold_lowered_with_open_pending_grant() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    // Grant created while threshold is 2: has 1 approval, NOT executed.
+    let memo = String::from_str(&env, "Stranded grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+    assert_eq!(grant_id, 0u64);
+
+    // Donor lowers the threshold to 1 while the grant is still open.
+    client.set_required_approvals(&1u32);
+
+    // The stored flag, not the (mutable) threshold, drives execution state.
+    let grants = client.get_grants();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.get(0).unwrap().executed, false);
+    assert_eq!(grants.get(0).unwrap().cancelled, false);
+
+    // The grant is still visible as pending instead of being hidden.
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 1);
+
+    // The grant is no longer stranded: an advisor approval executes it.
+    client.approve_grant(&advisor, &grant_id);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+    assert_eq!(grants.get(0).unwrap().cancelled, false);
+
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 0);
+
+    // Funds actually moved.
+    let token_client = soroban_sdk::token::Client::new(&env, &token);
+    assert_eq!(token_client.balance(&recipient), 100i128);
+}
+#[test]
+#[should_panic(expected = "Grant already executed")]
+fn test_approve_executed_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&1u32);
+
+    let memo = String::from_str(&env, "Fast grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &10i128, &memo);
+
+    // Grant executed immediately (approvals 1 >= required 1).
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    // Advisor approves the already-executed grant -> panic.
+    client.approve_grant(&advisor, &grant_id);
+}
+#[test]
+fn test_cancel_grant_by_donor() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let memo = String::from_str(&env, "Grant to cancel");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    client.cancel_grant(&donor, &grant_id);
+
+    // Cancelled grant is hidden from pending...
+    let pending = client.get_pending_grants();
+    assert_eq!(pending.len(), 0);
+
+    // ...but preserved in history with cancelled = true.
+    let grants = client.get_grants();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants.get(0).unwrap().cancelled, true);
+    assert_eq!(grants.get(0).unwrap().executed, false);
+
+    // No tokens left the fund.
+    let token_client = soroban_sdk::token::Client::new(&env, &token);
+    assert_eq!(token_client.balance(&recipient), 0i128);
+    assert_eq!(token_client.balance(&_id), 1000i128);
+}
+#[test]
+fn test_cancel_grant_by_advisor() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Advisor cancel");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // An authorized advisor (not the primary donor) may cancel.
+    client.cancel_grant(&advisor, &grant_id);
+
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().cancelled, true);
+}
+#[test]
+#[should_panic(expected = "Only the primary donor or an authorized advisor can cancel grants")]
+fn test_cancel_grant_unauthorized() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Unauthorized cancel");
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    let outsider = Address::generate(&env);
+    client.cancel_grant(&outsider, &grant_id);
+}
+#[test]
+#[should_panic(expected = "Grant was cancelled")]
+fn test_approve_cancelled_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let advisor = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Cancelled grant");
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    client.cancel_grant(&donor, &grant_id);
+
+    client.approve_grant(&advisor, &grant_id);
+}
+#[test]
+#[should_panic(expected = "Grant already cancelled")]
+fn test_cancel_grant_twice_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+    let recipient = Address::generate(&env);
+    let token = Address::generate(&env);
+    let memo = String::from_str(&env, "Double cancel");
+
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    client.cancel_grant(&donor, &grant_id);
+    client.cancel_grant(&donor, &grant_id);
+}
+#[test]
+#[should_panic(expected = "Grant already executed")]
+fn test_cancel_executed_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    let memo = String::from_str(&env, "Executed grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+
+    // Executed immediately (single advisor).
+    let grants = client.get_grants();
+    assert_eq!(grants.get(0).unwrap().executed, true);
+
+    client.cancel_grant(&donor, &grant_id);
+}
+#[test]
+#[should_panic(expected = "Grant not found")]
+fn test_cancel_nonexistent_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    client.cancel_grant(&donor, &99u64);
+}

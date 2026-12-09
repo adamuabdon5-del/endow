@@ -1,4 +1,4 @@
-[package]
+﻿[package]
 name = "daf-factory"
 version = "0.1.0"
 edition = "2021"
@@ -12,3 +12,4 @@ soroban-sdk = { version = "28.0", features = [] }
 
 [dev-dependencies]
 soroban-sdk = { version = "28.0", features = ["testutils"] }
+daf-fund = { path = "../daf_fund" }

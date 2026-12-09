@@ -12,6 +12,7 @@ pub struct GrantRecommendation {
     pub memo: String,
     pub token_address: Address,
     pub executed: bool,
+    pub cancelled: bool,
     pub approvals: u32,
     pub created_at: u64,
 }
@@ -24,6 +25,8 @@ pub struct PendingGrant {
     pub amount: i128,
     pub memo: String,
     pub token_address: Address,
+    pub executed: bool,
+    pub cancelled: bool,
     pub approvals: u32,
     pub approvers: Vec<Address>,
     pub created_at: u64,
@@ -342,6 +345,8 @@ impl DafFund {
             amount,
             memo: memo.clone(),
             token_address: token_address.clone(),
+            executed: false,
+            cancelled: false,
             approvals: 1,
             approvers,
             created_at: env.ledger().timestamp(),
@@ -364,14 +369,16 @@ impl DafFund {
             (amount, memo,),
         );
 
+        let mut grant = grant;
         if grant.approvals >= required {
             Self::execute_grant(&env, &grant);
+            grant.executed = true;
             env.events().publish(
                 (
                     symbol_short!("GRNTEXEC"),
                     grant_id,
-                    recipient,
-                    token_address,
+                    grant.recipient.clone(),
+                    grant.token_address.clone(),
                 ),
                 (amount,),
             );
@@ -413,8 +420,12 @@ impl DafFund {
             if pending.get(i).unwrap().id == grant_id {
                 let mut grant = pending.get(i).unwrap();
 
-                if grant.approvals >= required {
-                    panic!("Grant already executed or fully approved");
+                if grant.executed {
+                    panic!("Grant already executed");
+                }
+
+                if grant.cancelled {
+                    panic!("Grant was cancelled");
                 }
 
                 if Self::already_approved(&grant.approvers, &caller) {
@@ -423,6 +434,12 @@ impl DafFund {
 
                 grant.approvers.push_back(caller.clone());
                 grant.approvals += 1;
+
+                if grant.approvals >= required {
+                    Self::execute_grant(&env, &grant);
+                    grant.executed = true;
+                }
+
                 pending.set(i, grant.clone());
 
                 env.events().publish(
@@ -436,6 +453,10 @@ impl DafFund {
 
                 if grant.approvals >= required {
                     Self::execute_grant(&env, &grant);
+                    grant.executed = true;
+                }
+
+                if grant.executed {
                     env.events().publish(
                         (
                             symbol_short!("GRNTEXEC"),
@@ -455,7 +476,56 @@ impl DafFund {
         panic!("Grant not found");
     }
 
-    /// Get all pending (not yet fully approved) grants.
+    /// Cancel a pending, unexecuted grant. Restricted to the primary donor
+    /// or an authorized advisor. Cancelled grants can never be executed.
+    pub fn cancel_grant(env: Env, caller: Address, grant_id: u64) {
+        caller.require_auth();
+
+        let donor: Address = env.storage().instance().get(&DONOR).expect("Not initialized");
+
+        if caller != donor && !Self::is_advisor(&env, &caller) {
+            panic!("Only the primary donor or an authorized advisor can cancel grants");
+        }
+
+        let mut pending: Vec<PendingGrant> = env
+            .storage()
+            .instance()
+            .get(&GRANTS)
+            .unwrap_or(Vec::new(&env));
+
+        for i in 0..pending.len() {
+            if pending.get(i).unwrap().id == grant_id {
+                let mut grant = pending.get(i).unwrap();
+
+                if grant.executed {
+                    panic!("Grant already executed");
+                }
+
+                if grant.cancelled {
+                    panic!("Grant already cancelled");
+                }
+
+                grant.cancelled = true;
+                pending.set(i, grant);
+
+                env.events().publish(
+                    (
+                        symbol_short!("GRNTCNCL"),
+                        grant_id,
+                        caller,
+                    ),
+                    (),
+                );
+
+                env.storage().instance().set(&GRANTS, &pending);
+                return;
+            }
+        }
+
+        panic!("Grant not found");
+    }
+
+    /// Get all pending (not yet executed and not cancelled) grants.
     pub fn get_pending_grants(env: Env) -> Vec<PendingGrant> {
         let pending: Vec<PendingGrant> = env
             .storage()
@@ -464,32 +534,21 @@ impl DafFund {
             .unwrap_or(Vec::new(&env));
 
         let mut result: Vec<PendingGrant> = Vec::new(&env);
-        let required: u32 = env
-            .storage()
-            .instance()
-            .get(&REQUIRED_APPROVALS)
-            .unwrap_or(1u32);
         for grant in pending.iter() {
-            if grant.approvals < required {
+            if !grant.executed && !grant.cancelled {
                 result.push_back(grant);
             }
         }
         result
     }
 
-    /// Get full grant history (pending and executed).
+    /// Get full grant history (pending, executed, and cancelled).
     pub fn get_grants(env: Env) -> Vec<GrantRecommendation> {
         let pending: Vec<PendingGrant> = env
             .storage()
             .instance()
             .get(&GRANTS)
             .unwrap_or(Vec::new(&env));
-
-        let required: u32 = env
-            .storage()
-            .instance()
-            .get(&REQUIRED_APPROVALS)
-            .unwrap_or(1u32);
 
         let mut grants: Vec<GrantRecommendation> = Vec::new(&env);
         for grant in pending.iter() {
@@ -499,7 +558,8 @@ impl DafFund {
                 amount: grant.amount,
                 memo: grant.memo.clone(),
                 token_address: grant.token_address.clone(),
-                executed: grant.approvals >= required,
+                executed: grant.executed,
+                cancelled: grant.cancelled,
                 approvals: grant.approvals,
                 created_at: grant.created_at,
             });
