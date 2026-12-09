@@ -345,6 +345,7 @@ impl DafFund {
             amount,
             memo: memo.clone(),
             token_address: token_address.clone(),
+            executed: false,
             approvals: 1,
             approvers,
             created_at: env.ledger().timestamp(),
