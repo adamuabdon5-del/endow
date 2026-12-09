@@ -742,3 +742,11 @@ fn test_cancel_executed_grant_panics() {
 
     client.cancel_grant(&donor, &grant_id);
 }
+#[test]
+#[should_panic(expected = "Grant not found")]
+fn test_cancel_nonexistent_grant_panics() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    // __T9__
+}
