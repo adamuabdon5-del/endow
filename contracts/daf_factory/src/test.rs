@@ -286,3 +286,4 @@ fn test_create_fund_emits_fundcr8_event() {
 // reviewed: BytesN<32> salt values 1,2,10,11,20,21,22,55,99 are all distinct across tests.
 // reviewed: Env::default() per test ensures no ledger state leaks between tests.
 // reviewed: contractimport! reads WASM at compile time; daf-fund dep ensures it is built first.
+// reviewed: daf-fund path dep scoped to [dev-dependencies]; no production build impact.
