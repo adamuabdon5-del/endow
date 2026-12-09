@@ -534,3 +534,28 @@ fn test_single_advisor_grant_executes_immediately_with_events() {
 // ---------------------------------------------------------------------------
 // Explicit executed/cancelled state tests (issue #7)
 // ---------------------------------------------------------------------------
+
+#[test]
+fn test_threshold_lowered_with_open_pending_grant() {
+    let env = Env::default();
+    let (_id, donor, client) = setup_fund(&env);
+
+    use soroban_sdk::testutils::StellarAssetContract;
+    let token_admin = Address::generate(&env);
+    let sac = StellarAssetContract::new(&env, &token_admin);
+    let token = sac.address();
+    let recipient = Address::generate(&env);
+    let advisor = Address::generate(&env);
+
+    client.add_advisor(&advisor);
+    client.set_required_approvals(&2u32);
+    sac.mint_to(&donor, &1000i128);
+    client.deposit(&donor, &token, &1000i128);
+
+    // Grant created while threshold is 2: has 1 approval, NOT executed.
+    let memo = String::from_str(&env, "Stranded grant");
+    let grant_id = client.recommend_grant(&donor, &token, &recipient, &100i128, &memo);
+    assert_eq!(grant_id, 0u64);
+
+    // __STEP2__
+}
