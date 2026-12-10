@@ -4,6 +4,11 @@ import React from "react";
 import { Status } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
 
+// Step 1: Identify the problem
+// The original Navbar has a hardcoded <Status status="pending">Testnet</Status>
+// pill. This never changes even when the user switches networks via localStorage.
+// Issue #9 requires replacing it with a live, interactive network selector.
+
 export function Navbar() {
   return (
     <nav
