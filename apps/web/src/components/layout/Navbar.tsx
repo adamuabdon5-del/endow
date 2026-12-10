@@ -21,6 +21,7 @@ export function Navbar() {
   const [networks, setNetworks] = useState<{ name: string; label: string }[]>([]);
   const [missingContracts, setMissingContracts] = useState(false);
   const [open, setOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   return (
     <nav
