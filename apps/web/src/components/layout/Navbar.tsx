@@ -3,12 +3,11 @@
 import React from "react";
 import { Status } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
-
-// Step 2: Plan — import the three network utilities we need from network.ts:
-//   listNetworks()        → array of { name, label } for all entries in networks.json
-//   getActiveNetworkName() → reads localStorage > env > json default
-//   setActiveNetwork()    → writes localStorage, resets SDK singleton caches
-// These will replace the hardcoded "Testnet" string.
+import {
+  listNetworks,
+  getActiveNetworkName,
+  setActiveNetwork,
+} from "@/lib/network";
 
 export function Navbar() {
   return (
