@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c35: ux - title tooltip when contracts are misconfigured 
+// c36: style - box-shadow on dropdown matching modal depth 
