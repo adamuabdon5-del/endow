@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c37: style - right:0 alignment prevents viewport overflow 
+// c38: style - zIndex 500 for correct stacking below modals 
