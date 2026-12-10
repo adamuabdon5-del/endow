@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c40: style - transition on chevron rotation for open/close animation 
+// c41: style - flexShrink:0 on chevron to prevent collapse 
