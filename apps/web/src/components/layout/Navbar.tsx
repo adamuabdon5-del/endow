@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c29: checkmark SVG for active network entry 
+// c30: requirement 1 verified - hardcoded Testnet pill removed 
