@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c43: style - justifyContent:space-between separates label from checkmark 
+// c44: style - gap:8px between label and checkmark in option button 
