@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c36: style - box-shadow on dropdown matching modal depth 
+// c37: style - right:0 alignment prevents viewport overflow 
