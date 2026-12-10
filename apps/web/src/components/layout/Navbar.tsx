@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c28: active option styled with bg-surface-hover 
+// c29: checkmark SVG for active network entry 
