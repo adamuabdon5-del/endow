@@ -119,7 +119,6 @@ export function Navbar() {
             </svg>
           </button>
 
-          {/* Dropdown panel — conditionally rendered */}
           {open && networks.length > 0 && (
             <ul
               role="listbox"
@@ -141,7 +140,73 @@ export function Navbar() {
                 boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
               }}
             >
-              {/* Options added in next commit */}
+              {networks.map(({ name, label }) => {
+                const isActive = name === activeNetwork;
+                const networkMissing = isActive ? !getContractConfig().fullyConfigured : false;
+                return (
+                  <li key={name} role="option" aria-selected={isActive}>
+                    <button
+                      onClick={() => handleNetworkChange(name)}
+                      style={{
+                        width: "100%",
+                        background: isActive ? "var(--bg-surface-hover)" : "transparent",
+                        border: "none",
+                        borderRadius: "var(--radius-sm)",
+                        color: isActive ? "var(--text-main)" : "var(--text-muted)",
+                        cursor: "pointer",
+                        padding: "8px 10px",
+                        fontSize: "0.85rem",
+                        fontFamily: "var(--font-body)",
+                        fontWeight: isActive ? 600 : 400,
+                        textAlign: "left",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        transition: "var(--transition-fast)",
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isActive) {
+                          (e.currentTarget as HTMLButtonElement).style.background =
+                            "var(--bg-surface-hover)";
+                          (e.currentTarget as HTMLButtonElement).style.color =
+                            "var(--text-main)";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isActive) {
+                          (e.currentTarget as HTMLButtonElement).style.background =
+                            "transparent";
+                          (e.currentTarget as HTMLButtonElement).style.color =
+                            "var(--text-muted)";
+                        }
+                      }}
+                    >
+                      <span>{label}</span>
+                      {isActive && (
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 12 12"
+                          fill="none"
+                          style={{
+                            color: networkMissing ? "var(--error-text)" : "var(--verified-text)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <path
+                            d="M2 6l3 3 5-5"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
