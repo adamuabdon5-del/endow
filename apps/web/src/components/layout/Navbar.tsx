@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c49: style - width:100 on option buttons to fill panel 
+// closes #9 
