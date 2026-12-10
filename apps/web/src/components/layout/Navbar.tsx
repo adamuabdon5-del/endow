@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c46: style - gap:2px between dropdown option items 
+// c47: style - transition:var(--transition-fast) on option buttons 
