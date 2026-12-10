@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c41: style - flexShrink:0 on chevron to prevent collapse 
+// c42: guard - networks.length  prevents empty panel render 
