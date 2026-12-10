@@ -8,6 +8,7 @@ import {
   getActiveNetworkName,
   setActiveNetwork,
 } from "@/lib/network";
+import { getContractConfig } from "@/lib/config";
 
 export function Navbar() {
   return (
