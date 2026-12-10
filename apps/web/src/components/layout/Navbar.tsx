@@ -80,9 +80,25 @@ export function Navbar() {
       </div>
 
       <div className="flex items-center gap-md">
-        {/* Relative-positioned wrapper — dropdown panel will be absolute inside */}
         <div ref={dropdownRef} style={{ position: "relative" }}>
-          <Status status={statusVariant}>{activeLabel}</Status>
+          {/* Trigger button wraps the pill — accessible with aria attrs */}
+          <button
+            onClick={() => setOpen((v) => !v)}
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            style={{
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: "4px",
+            }}
+            title={missingContracts ? "Some contract addresses are not configured" : undefined}
+          >
+            <Status status={statusVariant}>{activeLabel}</Status>
+          </button>
         </div>
         <WalletButton />
       </div>
