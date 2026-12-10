@@ -30,7 +30,6 @@ export function Navbar() {
     setMissingContracts(!getContractConfig().fullyConfigured);
   }, []);
 
-  // Close dropdown when clicking outside the wrapper div.
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -42,6 +41,14 @@ export function Navbar() {
     }
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
+
+  const handleNetworkChange = useCallback((name: string) => {
+    setActiveNetwork(name);
+    setActiveNetworkState(name as NetworkName);
+    setMissingContracts(!getContractConfig().fullyConfigured);
+    setOpen(false);
+    revalidateAll();
+  }, []);
 
   return (
     <nav
