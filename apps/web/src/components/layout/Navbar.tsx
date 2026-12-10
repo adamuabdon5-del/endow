@@ -20,6 +20,7 @@ export function Navbar() {
   const [activeNetwork, setActiveNetworkState] = useState<NetworkName>("testnet");
   const [networks, setNetworks] = useState<{ name: string; label: string }[]>([]);
   const [missingContracts, setMissingContracts] = useState(false);
+  const [open, setOpen] = useState(false);
 
   return (
     <nav
