@@ -23,6 +23,14 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // Initialise from localStorage on the client after mount (SSR-safe).
+  useEffect(() => {
+    setNetworks(listNetworks());
+    const current = getActiveNetworkName();
+    setActiveNetworkState(current);
+    setMissingContracts(!getContractConfig().fullyConfigured);
+  }, []);
+
   return (
     <nav
       className="navbar"
