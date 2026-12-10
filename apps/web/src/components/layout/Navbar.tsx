@@ -54,6 +54,7 @@ export function Navbar() {
     networks.find((n) => n.name === activeNetwork)?.label ?? activeNetwork;
   const statusVariant = missingContracts ? "error" : "pending";
 
+  // JSX still uses the hardcoded pill; the full logic layer is now wired.
   return (
     <nav
       className="navbar"
