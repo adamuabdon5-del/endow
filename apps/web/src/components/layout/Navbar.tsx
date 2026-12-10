@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c48: style - fontFamily:var(--font-body) on option button text 
+// c49: style - width:100 on option buttons to fill panel 
