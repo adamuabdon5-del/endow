@@ -80,8 +80,10 @@ export function Navbar() {
       </div>
 
       <div className="flex items-center gap-md">
-        {/* Pill now uses dynamic label and variant */}
-        <Status status={statusVariant}>{activeLabel}</Status>
+        {/* Relative-positioned wrapper — dropdown panel will be absolute inside */}
+        <div ref={dropdownRef} style={{ position: "relative" }}>
+          <Status status={statusVariant}>{activeLabel}</Status>
+        </div>
         <WalletButton />
       </div>
     </nav>
