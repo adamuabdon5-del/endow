@@ -81,7 +81,6 @@ export function Navbar() {
 
       <div className="flex items-center gap-md">
         <div ref={dropdownRef} style={{ position: "relative" }}>
-          {/* Trigger button wraps the pill — accessible with aria attrs */}
           <button
             onClick={() => setOpen((v) => !v)}
             aria-haspopup="listbox"
@@ -98,6 +97,27 @@ export function Navbar() {
             title={missingContracts ? "Some contract addresses are not configured" : undefined}
           >
             <Status status={statusVariant}>{activeLabel}</Status>
+            {/* Animated chevron rotates 180° when open */}
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              style={{
+                color: missingContracts ? "var(--error-text)" : "var(--pending-text)",
+                transform: open ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 0.15s ease-out",
+                flexShrink: 0,
+              }}
+            >
+              <path
+                d="M1 3l4 4 4-4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         </div>
         <WalletButton />
