@@ -215,3 +215,5 @@ export function Navbar() {
     </nav>
   );
 }
+
+// c28: active option styled with bg-surface-hover 
