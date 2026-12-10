@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c45: style - padding:6px on dropdown panel for inner breathing room 
+// c46: style - gap:2px between dropdown option items 
