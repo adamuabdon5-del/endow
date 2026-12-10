@@ -23,13 +23,25 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Initialise from localStorage on the client after mount (SSR-safe).
   useEffect(() => {
     setNetworks(listNetworks());
     const current = getActiveNetworkName();
     setActiveNetworkState(current);
     setMissingContracts(!getContractConfig().fullyConfigured);
   }, []);
+
+  // Close dropdown when clicking outside the wrapper div.
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    if (open) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
 
   return (
     <nav
