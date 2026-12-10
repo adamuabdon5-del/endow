@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c31: requirement 2 verified - setActiveNetwork + SWR revalidation 
+// c32: requirement 3 verified - missing contract status indicator 
