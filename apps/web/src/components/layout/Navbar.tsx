@@ -12,13 +12,14 @@ import {
 import { getContractConfig } from "@/lib/config";
 import type { NetworkName } from "@/lib/network";
 
-// Bust every SWR key after a network switch so all hooks re-fetch from the
-// new network's RPC endpoint immediately.
 function revalidateAll() {
   mutate(() => true, undefined, { revalidate: true });
 }
 
 export function Navbar() {
+  // Safe SSR default — corrected client-side in the mount useEffect.
+  const [activeNetwork, setActiveNetworkState] = useState<NetworkName>("testnet");
+
   return (
     <nav
       className="navbar"
