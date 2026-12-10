@@ -215,5 +215,3 @@ export function Navbar() {
     </nav>
   );
 }
-
-// closes #9 
