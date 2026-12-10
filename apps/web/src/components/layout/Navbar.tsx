@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c34: a11y - aria-label on dropdown panel for screen reader context 
+// c35: ux - title tooltip when contracts are misconfigured 
