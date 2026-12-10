@@ -50,6 +50,10 @@ export function Navbar() {
     revalidateAll();
   }, []);
 
+  const activeLabel =
+    networks.find((n) => n.name === activeNetwork)?.label ?? activeNetwork;
+  const statusVariant = missingContracts ? "error" : "pending";
+
   return (
     <nav
       className="navbar"
