@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c39: ux - hover state handlers on inactive option buttons 
+// c40: style - transition on chevron rotation for open/close animation 
