@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c47: style - transition:var(--transition-fast) on option buttons 
+// c48: style - fontFamily:var(--font-body) on option button text 
