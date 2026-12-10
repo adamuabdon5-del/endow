@@ -97,7 +97,6 @@ export function Navbar() {
             title={missingContracts ? "Some contract addresses are not configured" : undefined}
           >
             <Status status={statusVariant}>{activeLabel}</Status>
-            {/* Animated chevron rotates 180° when open */}
             <svg
               width="10"
               height="10"
@@ -119,6 +118,32 @@ export function Navbar() {
               />
             </svg>
           </button>
+
+          {/* Dropdown panel — conditionally rendered */}
+          {open && networks.length > 0 && (
+            <ul
+              role="listbox"
+              aria-label="Select network"
+              style={{
+                position: "absolute",
+                top: "calc(100% + 8px)",
+                right: 0,
+                background: "var(--bg-surface-raised)",
+                border: "1px solid var(--border-hairline)",
+                borderRadius: "var(--radius-md)",
+                padding: "6px",
+                minWidth: "140px",
+                zIndex: 500,
+                listStyle: "none",
+                display: "flex",
+                flexDirection: "column",
+                gap: "2px",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+              }}
+            >
+              {/* Options added in next commit */}
+            </ul>
+          )}
         </div>
         <WalletButton />
       </div>
