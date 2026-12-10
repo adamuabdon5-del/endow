@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c32: requirement 3 verified - missing contract status indicator 
+// c33: a11y - aria-haspopup and aria-expanded on trigger button 
