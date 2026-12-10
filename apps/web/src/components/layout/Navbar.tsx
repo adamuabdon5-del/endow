@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c42: guard - networks.length  prevents empty panel render 
+// c43: style - justifyContent:space-between separates label from checkmark 
