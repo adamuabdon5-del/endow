@@ -17,8 +17,8 @@ function revalidateAll() {
 }
 
 export function Navbar() {
-  // Safe SSR default — corrected client-side in the mount useEffect.
   const [activeNetwork, setActiveNetworkState] = useState<NetworkName>("testnet");
+  const [networks, setNetworks] = useState<{ name: string; label: string }[]>([]);
 
   return (
     <nav
