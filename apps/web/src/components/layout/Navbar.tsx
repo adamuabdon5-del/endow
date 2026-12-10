@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c30: requirement 1 verified - hardcoded Testnet pill removed 
+// c31: requirement 2 verified - setActiveNetwork + SWR revalidation 
