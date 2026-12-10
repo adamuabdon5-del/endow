@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Status } from "@/components/ui";
 import { WalletButton } from "@/components/layout/WalletButton";
 import {
