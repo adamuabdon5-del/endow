@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c33: a11y - aria-haspopup and aria-expanded on trigger button 
+// c34: a11y - aria-label on dropdown panel for screen reader context 
