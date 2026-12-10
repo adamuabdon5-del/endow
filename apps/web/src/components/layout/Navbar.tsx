@@ -216,4 +216,4 @@ export function Navbar() {
   );
 }
 
-// c38: style - zIndex 500 for correct stacking below modals 
+// c39: ux - hover state handlers on inactive option buttons 
